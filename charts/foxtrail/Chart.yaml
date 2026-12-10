@@ -1,0 +1,17 @@
+apiVersion: v2
+name: foxtrail
+description: Foxtrail with its zoekt search sidecar, Apache DevLake and an optional OpenTelemetry Collector, for Amazon EKS.
+type: application
+# This repository's release. Bump it whenever anything in the repository changes.
+version: 0.1.0
+# The Foxtrail image tag this release was tested with. The ECS module's
+# image_tag default and the Compose file's FOXTRAIL_VERSION default must equal it.
+appVersion: "0.2.0"
+kubeVersion: ">=1.30.0-0"
+home: https://github.com/zweifel-dev/foxtrail-deploy
+sources:
+  - https://github.com/zweifel-dev/foxtrail-deploy
+keywords:
+  - foxtrail
+  - devlake
+  - zoekt
