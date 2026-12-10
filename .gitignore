@@ -1,0 +1,17 @@
+# Compose trial secrets: copied from the examples and filled in locally.
+compose/.env
+compose/secrets/*
+!compose/secrets/README.md
+
+# Terraform working files and state.
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+crash.log
+.terraformrc
+terraform.rc
+
+# Scratch output of make check and the smoke tests.
+.tmp/
