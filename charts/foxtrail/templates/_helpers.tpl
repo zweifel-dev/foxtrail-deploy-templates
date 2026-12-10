@@ -142,3 +142,10 @@ capabilities:
 seccompProfile:
   type: RuntimeDefault
 {{- end -}}
+
+{{/* Pod labels; call with (dict "ctx" . "component" "foxtrail"). */}}
+{{- define "foxtrail.podLabels" -}}
+{{ include "foxtrail.selectorLabels" . }}
+app.kubernetes.io/version: {{ .ctx.Chart.AppVersion | quote }}
+helm.sh/chart: {{ printf "%s-%s" .ctx.Chart.Name .ctx.Chart.Version | replace "+" "_" }}
+{{- end -}}
