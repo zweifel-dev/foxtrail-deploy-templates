@@ -1,0 +1,58 @@
+{{- if .Values.networkPolicy.enabled }}
+# DevLake accepts traffic only from the Foxtrail pod, on 8080.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "foxtrail.devlakeName" . }}
+  labels:
+    {{- include "foxtrail.labels" . | nindent 4 }}
+    app.kubernetes.io/component: devlake
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "foxtrail.selectorLabels" (dict "ctx" . "component" "devlake") | nindent 6 }}
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "foxtrail.selectorLabels" (dict "ctx" . "component" "foxtrail") | nindent 14 }}
+      ports:
+        - port: 8080
+          protocol: TCP
+{{- if .Values.collector.enabled }}
+---
+# The Collector accepts OTLP only from the namespaces networkPolicy.collectorFrom names.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "foxtrail.collectorName" . }}
+  labels:
+    {{- include "foxtrail.labels" . | nindent 4 }}
+    app.kubernetes.io/component: collector
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "foxtrail.selectorLabels" (dict "ctx" . "component" "collector") | nindent 6 }}
+  policyTypes:
+    - Ingress
+  {{- if .Values.networkPolicy.collectorFrom }}
+  ingress:
+    - from:
+        {{- range .Values.networkPolicy.collectorFrom }}
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ . }}
+        {{- end }}
+      ports:
+        - port: 4317
+          protocol: TCP
+        - port: 4318
+          protocol: TCP
+  {{- else }}
+  # No namespaces named: nothing may send to the Collector.
+  ingress: []
+  {{- end }}
+{{- end }}
+{{- end }}
