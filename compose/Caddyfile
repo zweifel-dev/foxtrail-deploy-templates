@@ -1,0 +1,18 @@
+# Caddy in front of Foxtrail (the https profile).
+# FOXTRAIL_HOST: the name people use, such as foxtrail.acme.example.com.
+# FOXTRAIL_TLS:  acme (default) gets a Let's Encrypt certificate: the name must
+#                resolve to this machine and ports 80 and 443 must be reachable
+#                from the internet. internal uses Caddy's own CA, for a private
+#                name; browsers then need Caddy's root certificate.
+
+(tls_acme) {
+}
+
+(tls_internal) {
+	tls internal
+}
+
+{$FOXTRAIL_HOST} {
+	import tls_{$FOXTRAIL_TLS:acme}
+	reverse_proxy app:8000
+}
