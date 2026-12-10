@@ -16,6 +16,12 @@ Contents:
 - [Configuration reference](#configuration-reference)
 - [Agent telemetry](#agent-telemetry)
 - [Database setup](#database-setup)
+- [Upgrading and rolling back](#upgrading-and-rolling-back)
+- [Backups](#backups)
+- [Troubleshooting](#troubleshooting)
+- [Getting a license key](#getting-a-license-key)
+- [Versions and support](#versions-and-support)
+- [License of this repository](#license-of-this-repository)
 
 ## What runs
 
@@ -305,3 +311,111 @@ DB_URL (DevLake)       postgres://foxtrail_devlake:<password>@<host>:5432/foxtra
 ```
 
 Foxtrail's migration step asks for TLS from any database host other than `localhost`, `127.0.0.1` or `postgres`, so the database must accept TLS. RDS does.
+
+## Upgrading and rolling back
+
+To upgrade, change the version and apply:
+
+- EKS: install the newer chart from this repository (its `appVersion` is the Foxtrail version it was tested with), or set `image.tag`, then `helm upgrade foxtrail ./charts/foxtrail -n foxtrail -f my-values.yaml`.
+- ECS: change the module's `ref` to the newer tag (or set `image_tag`), then `terraform apply`.
+- Compose: change `FOXTRAIL_VERSION` in `.env`, then `docker compose up -d`.
+
+**Before every upgrade, take a database snapshot.** The new container runs `foxtrail migrate` before it serves. A migration that fails stops the container before it serves anything, and its log says why. A migration lock left behind by a start that was killed is released at the next start.
+
+**To roll back, restore the snapshot you took before the upgrade, then install the previous version.** Never start an older image on a database a newer version has migrated: Foxtrail refuses a database that is behind it, but not one that is ahead, so the older version would start and might misbehave. This is also why the ECS service's circuit breaker stops a failing deployment without rolling it back.
+
+### One copy of Foxtrail
+
+Foxtrail runs as exactly one copy. The chart has no replica setting and uses the `Recreate` strategy; the ECS service runs one task with a minimum healthy of 0 and a maximum of 100 percent. The old copy stops before the new one starts, so each upgrade has a short outage while the new copy migrates and starts.
+
+The reason: every Foxtrail process runs the repository sync, and its "one sync at a time" lock is held inside the process. Two copies would sync at the same time and both write the git mirrors and the index under `/data`. More than one copy waits for a job queue in Foxtrail and for storage several copies can share.
+
+### Health checks
+
+- Load balancer and readiness: `GET /healthz`. It answers 200 when the database answers and zoekt answers within two seconds, and 503 with `{"check": "database"}` or `{"check": "zoekt"}` otherwise. A failing check takes Foxtrail out of the load balancer.
+- Liveness and startup: `GET /livez` (`probes.livenessPath` on EKS, `liveness_path` on ECS). It answers while the process serves and checks neither the database nor zoekt, so their outage does not restart Foxtrail. The startup probe allows 15 minutes for the first migration (`probes.startupFailureThreshold`); ECS ignores failing checks for 900 seconds after a task starts (`health_check_grace_seconds`).
+- zoekt: `/healthz` and `/readyz` on 127.0.0.1:6070, asked with `wget` from inside the container.
+- DevLake: `GET /version` on 8080.
+
+On ECS, a task the load balancer marks unhealthy for long enough is replaced, so a long database outage does restart the Foxtrail task there.
+
+## Backups
+
+Back up:
+
+- **The PostgreSQL database.** It holds all of Foxtrail's data and DevLake's `devlake` schema. On RDS, keep automated backups with point-in-time recovery on.
+- **`FOXTRAIL_SESSION_SECRET`** and DevLake's **`ENCRYPTION_SECRET`**. Without them, the connection values Foxtrail stores and the tool tokens DevLake stores cannot be read.
+- **The license key and the GitHub App's private key.** Both can be issued again, but keep them.
+
+`/data` does not need a backup. It holds only git mirrors of your GitHub repositories (`/data/repos/...`) and the search index built from them (`/data/index`). When a mirror is missing, the next sync clones it again; every sync re-indexes every repository in scope; after each run Foxtrail corrects what it records as indexed to what zoekt serves. EBS snapshots or EFS backups are optional, for a faster recovery only.
+
+After losing `/data`, press "Run now" on Code > Repositories. Until that sync finishes, code search, `list_commits`, `get_diff` and the features that read mirrors (line-level rework, deploy ancestry, decision discovery, review evidence) have no or partial results. The only data that cannot come back is a repository GitHub no longer has or the App can no longer read, which leaves the index anyway, and the synthetic demo's repositories, which are for trials only.
+
+### Storage on ECS
+
+The ECS module keeps `/data` on EFS, because EFS is the only persistent storage a Fargate task can mount that survives the task being replaced, possibly in another Availability Zone. Fargate's EBS support creates a new volume for each task, and a task's own storage is lost at every deploy, which would mean cloning and indexing every repository again on each upgrade. Both containers mount the same EFS access point as uid 1000, so no host setup is needed.
+
+The cost is slower disk for `git` and indexing than a local EBS volume. zoekt notices new index files within a minute at worst. If the first full sync of a large estate is too slow (see Sync activity in Foxtrail), tell us: an EC2 variant with an EBS volume is the planned follow-up.
+
+## Troubleshooting
+
+Start with the `foxtrail` container's log: `kubectl logs -n foxtrail deploy/foxtrail -c foxtrail` on EKS, the `/ecs/<name>/foxtrail` log group on ECS, `docker compose logs app` in the trial.
+
+**A list of configuration errors at start.** Foxtrail checks every setting at once and stops with `Invalid Foxtrail configuration:` followed by one line per problem. Fix them all and start again. On ECS, a task that stops with `ResourceInitializationError` and a secrets message means the secret lacks a key that `secret_env_names` names.
+
+**A failed migration.** The container stops before serving and the log ends with Liquibase's error. On EKS the pod restarts; on ECS the deployment fails and the previous task keeps running. Check that `FOXTRAIL_DATABASE_URL` reaches the database and that `foxtrail` owns database `foxtrail` ([Database setup](#database-setup)). If you need to roll back, follow [Upgrading and rolling back](#upgrading-and-rolling-back).
+
+**"Bad Host header."** (400) The host name in the browser is not the one in `FOXTRAIL_PUBLIC_URL`. Use the public address, set `FOXTRAIL_ALTERNATE_HOST` for one second name, and make sure nothing in front of Foxtrail rewrites the `Host` header.
+
+**`/healthz` answers 503 with `"check": "database"`.** Foxtrail cannot reach PostgreSQL: check the database's security group (the ECS module can add the rule with `database_security_group_id`), the password in the URL, and that the database accepts TLS.
+
+**`/healthz` answers 503 with `"check": "zoekt"`.** The zoekt container is not running or not answering yet; see its log (`-c zoekt` on EKS, stream prefix `zoekt` on ECS). zoekt loads every index file at start, which takes a while on a large index.
+
+**Liveness probe fails with 404 on `/livez`.** The image is older than the first release with `/livez`. Use the image tag this repository names, or set `probes.livenessPath: /healthz` (EKS) or `liveness_path = "/healthz"` (ECS) until you upgrade.
+
+**Permission denied on `/data`.** Both containers run as uid and gid 1000 and need to own `/data`. On EKS the pod's `fsGroup: 1000` takes care of a new EBS volume; an existing claim (`persistence.existingClaim`) from elsewhere may need its files given to 1000:1000. On ECS the module's access point does it. In the trial, a bind mount you put in place of the named volume must be owned by 1000:1000.
+
+**DevLake cannot reach the database.** DevLake's log shows connection or permission errors. Check `DB_URL`: `sslmode=require` for RDS, `search_path=devlake` present, the role `foxtrail_devlake` with its own password (URL-encoded if it is not hex), and the database security group admitting DevLake.
+
+**The Test button for a delivery tool cannot reach DevLake.** Foxtrail reaches DevLake at `FOXTRAIL_DEVLAKE_URL`. Check that the DevLake pod or task is running and healthy; on EKS with `networkPolicy.enabled`, that the policy admits the Foxtrail pod; on ECS, that the VPC has DNS resolution and DNS host names on (Cloud Map needs them).
+
+**DevLake's tool tokens cannot be read after `ENCRYPTION_SECRET` changed.** Put the old value back. If it is lost, enter each tool's token again on Integrations.
+
+**Microsoft sign-in says the redirect URI does not match.** The Entra app registration's redirect URI must be exactly `<FOXTRAIL_PUBLIC_URL>/auth/callback`, with the same scheme and host name as the public address.
+
+**GitHub webhooks do not arrive.** With an internal load balancer GitHub cannot reach Foxtrail; repositories refresh on the schedule instead. With an internet-facing one, check the App's Recent Deliveries: 401 "refused: the signature is not the App's" means `FOXTRAIL_GITHUB_WEBHOOK_SECRET` differs from the App's webhook secret; deliveries acknowledged with nothing happening mean the secret is unset.
+
+**The license check-in fails.** Settings > License shows the last check-in and why it failed. Foxtrail needs outbound HTTPS to the check-in address inside the key, from the Foxtrail container; set `HTTPS_PROXY` if your network requires a proxy. A failed check-in changes nothing at once; Foxtrail retries and warns administrators well before it matters.
+
+**The Collector logs errors from Foxtrail.**
+
+- 401: the ingestion token is missing or wrong. Create a new one on Integrations > Agent telemetry and update `FOXTRAIL_OTEL_TOKEN`.
+- 404: agent telemetry is switched off for the organization; switch it on on Integrations > Agent telemetry. A 404 for every path can also mean `FOXTRAIL_PUBLIC_URL` has a path or a trailing slash.
+- 413: a request was over 5 MB after decompression. Lower `send_batch_max_size` of the `batch` processor.
+- 415: the request was neither protobuf nor JSON. Keep `encoding: proto` on the `otlphttp/foxtrail` exporter.
+
+## Getting a license key
+
+OWNER INPUT NEEDED: where clients request a license key (a web address or an email address).
+
+Core keys are free; Enterprise keys, which switch on single sign-on and the knowledge layer, are paid. OWNER INPUT NEEDED: confirm this split before release.
+
+A key is one line of text. Store it as `FOXTRAIL_LICENSE_KEY` in Foxtrail's secret (or as `secrets/license.key` in the trial). When a renewed key arrives, Settings > License shows it with the sentence to put it in the secret; replace the value and restart Foxtrail.
+
+## Versions and support
+
+| This repository | Foxtrail image | DevLake | Collector | PostgreSQL |
+| --- | --- | --- | --- | --- |
+| 0.1.0 | 0.2.0 | v1.0.3-beta18 | 0.166.0 | 16 |
+
+The chart's `version` is this repository's release, and the git tag is `v<version>`. The chart's `appVersion` is the Foxtrail image tag the release was tested with; the ECS module's `image_tag` default and the Compose file's `FOXTRAIL_VERSION` default are the same. Each release has an entry in `CHANGELOG.md` with the versions it was tested with and anything you must do when upgrading.
+
+OWNER INPUT NEEDED: where the Foxtrail image is published and how clients get pull access. The templates default to `ghcr.io/zweifel-dev/foxtrail` and support a private registry either way: `imagePullSecrets` on EKS, `repository_credentials_arn` on ECS, `docker login` before the trial.
+
+Questions and problems: see `CONTRIBUTING.md`.
+
+`make check` runs every static check of the templates (lint, render, schemas, Terraform, Compose, Collector configuration), and `make smoke-compose` and `make smoke-kind` run the real image under Compose and in a kind cluster. They need only Docker (on Windows, WSL 2 with Docker Desktop); `make help` lists them.
+
+## License of this repository
+
+The templates in this repository are licensed under the Apache License 2.0 (`LICENSE`). That license covers this repository only. It does not cover the Foxtrail image, which you use under its own terms and with a license key.
