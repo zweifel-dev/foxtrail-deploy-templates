@@ -1,0 +1,23 @@
+{{- if .Values.collector.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "foxtrail.collectorName" . }}
+  labels:
+    {{- include "foxtrail.labels" . | nindent 4 }}
+    app.kubernetes.io/component: collector
+spec:
+  # Agents in the cluster send OTLP here: gRPC on 4317, HTTP on 4318.
+  type: ClusterIP
+  selector:
+    {{- include "foxtrail.selectorLabels" (dict "ctx" . "component" "collector") | nindent 4 }}
+  ports:
+    - name: otlp-grpc
+      port: 4317
+      targetPort: otlp-grpc
+      protocol: TCP
+    - name: otlp-http
+      port: 4318
+      targetPort: otlp-http
+      protocol: TCP
+{{- end }}

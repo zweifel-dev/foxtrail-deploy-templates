@@ -1,0 +1,51 @@
+# OpenTelemetry Collector configuration: agent telemetry to Foxtrail.
+# Checked with otel/opentelemetry-collector-contrib:0.166.0 (otelcol-contrib validate).
+#
+# Environment:
+#   FOXTRAIL_PUBLIC_URL     Foxtrail's public https:// address, without a trailing slash
+#   FOXTRAIL_OTEL_TOKEN     an ingestion token, made on Integrations > Agent telemetry
+
+extensions:
+  health_check:
+    endpoint: 0.0.0.0:13133
+
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_percentage: 80
+    spike_limit_percentage: 25
+  # Keeps each request to Foxtrail well under its 5 MB limit.
+  batch:
+    send_batch_size: 512
+    send_batch_max_size: 1024
+    timeout: 5s
+
+exporters:
+  # Foxtrail's OTLP/HTTP intake. The exporter adds /v1/traces and /v1/logs.
+  otlphttp/foxtrail:
+    endpoint: ${env:FOXTRAIL_PUBLIC_URL}/api/otel
+    headers:
+      Authorization: "Bearer ${env:FOXTRAIL_OTEL_TOKEN}"
+    encoding: proto
+    compression: gzip
+
+service:
+  extensions: [health_check]
+  pipelines:
+    # Foxtrail answers metrics but stores none, so only traces and logs go to it.
+    traces/foxtrail:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [otlphttp/foxtrail]
+    logs/foxtrail:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [otlphttp/foxtrail]
