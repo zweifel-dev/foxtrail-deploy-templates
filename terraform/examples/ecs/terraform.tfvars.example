@@ -1,0 +1,16 @@
+# Copy to terraform.tfvars (git ignores it) and fill in. No secrets go here:
+# they live in AWS Secrets Manager and are named by ARN.
+
+region             = "us-east-1"
+vpc_id             = "vpc-0a1b2c3d4e5f60718"
+private_subnet_ids = ["subnet-0a1b2c3d4e5f60718", "subnet-0f1e2d3c4b5a60718"]
+certificate_arn    = "arn:aws:acm:us-east-1:111122223333:certificate/1a2b3c4d-aaaa-bbbb-cccc-0a1b2c3d4e5f"
+
+public_url          = "https://foxtrail.acme.example.com"
+github_app_id       = "123456"
+initial_admin_email = "platform-admin@acme.example.com"
+
+secret_arn         = "arn:aws:secretsmanager:us-east-1:111122223333:secret:acme/foxtrail-AbCdEf"
+devlake_secret_arn = "arn:aws:secretsmanager:us-east-1:111122223333:secret:acme/foxtrail-devlake-AbCdEf"
+
+database_security_group_id = "sg-0a1b2c3d4e5f60718"
