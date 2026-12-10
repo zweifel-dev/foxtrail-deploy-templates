@@ -8,7 +8,8 @@
 #                         through, so it works in a pipe.
 #
 # LOCAL_<NAME>=/path/to/binary runs that binary instead of the image, for a
-# machine that cannot pull the image.
+# machine that cannot pull the image. TOOL_ENV (a file of NAME=value lines)
+# and TOOL_NETWORK (a Docker network) are passed to the container.
 
 set -euo pipefail
 
@@ -40,10 +41,14 @@ run_tool() {
   local image workdir
   image="$(tool_version "$name")"
   workdir="/work${PWD#"$REPO_ROOT"}"
-  # TOOL_ENV names a file of NAME=value lines passed to the container.
+  # TOOL_ENV names a file of NAME=value lines passed to the container;
+  # TOOL_NETWORK a Docker network to attach it to.
   local extra=()
   if [[ -n "${TOOL_ENV:-}" ]]; then
     extra+=(--env-file "$TOOL_ENV")
+  fi
+  if [[ -n "${TOOL_NETWORK:-}" ]]; then
+    extra+=(--network "$TOOL_NETWORK")
   fi
   docker run --rm -i \
     -v "$REPO_ROOT:/work" \

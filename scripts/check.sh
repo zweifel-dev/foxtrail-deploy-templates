@@ -1,0 +1,101 @@
+#!/usr/bin/env bash
+# make check: every static check, in order, stopping at the first failure.
+# Needs Docker (every tool runs from its pinned image in tools.versions) and
+# network access to pull the images, the Kubernetes JSON schemas and the
+# Terraform AWS provider. No AWS account, cluster or GitHub Actions.
+#
+#   1. public-repository hygiene           scripts/check-public.sh
+#   2. version agreement                   scripts/check-versions.sh
+#   3. shellcheck                          scripts/*.sh compose/*.sh
+#   4. helm lint --strict and helm template | kubeconform -strict
+#      (Helm 3 and 4, every examples/eks/values*.yaml, each schema version)
+#   5. values schema: publicUrl rules
+#   6. render assertions                   scripts/check-render.sh
+#   7. terraform fmt, init, validate (module and example), test (module)
+#   8. docker compose config, with and without each profile; caddy validate
+#   9. otelcol-contrib validate on each Collector file
+
+# shellcheck source=scripts/lib.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+cd "$REPO_ROOT" || exit 1
+mkdir -p .tmp/kubeconform-cache
+
+scripts/check-public.sh
+scripts/check-versions.sh
+
+step "shellcheck"
+run_tool SHELLCHECK -x scripts/*.sh compose/*.sh
+echo "  ok: scripts/*.sh compose/*.sh"
+
+read -r -a schema_versions <<<"$(tool_version K8S_SCHEMA_VERSIONS)"
+for helm in HELM3 HELM4; do
+  for values in examples/eks/values*.yaml; do
+    step "$helm: lint and kubeconform: $values"
+    run_tool "$helm" lint --strict charts/foxtrail -f "$values"
+    for version in "${schema_versions[@]}"; do
+      run_tool "$helm" template foxtrail charts/foxtrail -f "$values" \
+        | run_tool KUBECONFORM -strict -summary -cache .tmp/kubeconform-cache \
+          -kubernetes-version "$version"
+    done
+  done
+done
+for version in "${schema_versions[@]}"; do
+  step "kubeconform: examples/eks/storageclass-gp3.yaml ($version)"
+  run_tool KUBECONFORM -strict -summary -cache .tmp/kubeconform-cache \
+    -kubernetes-version "$version" examples/eks/storageclass-gp3.yaml
+done
+
+step "values schema: publicUrl"
+base=(--set github.appId=1 --set initialAdmin.email=admin@example.com --set ingress.enabled=false)
+for helm in HELM3 HELM4; do
+  if run_tool "$helm" template t charts/foxtrail "${base[@]}" --set publicUrl=http://foxtrail.example.com >/dev/null 2>&1; then
+    fail "$helm accepted publicUrl http://foxtrail.example.com"
+  fi
+  for url in https://foxtrail.example.com http://localhost:8000; do
+    run_tool "$helm" template t charts/foxtrail "${base[@]}" --set publicUrl="$url" >/dev/null \
+      || fail "$helm refused publicUrl $url"
+  done
+  echo "  ok: $helm refuses http://foxtrail.example.com, accepts https://foxtrail.example.com and http://localhost:8000"
+done
+
+scripts/check-render.sh
+
+step "terraform fmt"
+(cd terraform && run_tool TERRAFORM fmt -check -recursive -diff)
+echo "  ok"
+for dir in terraform/ecs terraform/examples/ecs; do
+  step "terraform init and validate: $dir"
+  (cd "$dir" && run_tool TERRAFORM init -backend=false -input=false >/dev/null && run_tool TERRAFORM validate)
+done
+step "terraform test: terraform/ecs"
+(cd terraform/ecs && run_tool TERRAFORM test)
+
+step "docker compose config"
+for profile in "" https collector; do
+  docker compose -f compose/compose.yaml --env-file compose/.env.example ${profile:+--profile "$profile"} config -q
+  echo "  ok: ${profile:-no profile}"
+done
+for tls in acme internal; do
+  printf 'FOXTRAIL_HOST=foxtrail.acme.example.com\nFOXTRAIL_TLS=%s\n' "$tls" >.tmp/caddy.env
+  (cd compose && TOOL_ENV=../.tmp/caddy.env run_tool CADDY caddy validate --config Caddyfile --adapter caddyfile >../.tmp/caddy.out 2>&1) \
+    || { cat .tmp/caddy.out; fail "caddy validate (FOXTRAIL_TLS=$tls)"; }
+  echo "  ok: Caddyfile with FOXTRAIL_TLS=$tls"
+done
+
+step "otelcol-contrib validate"
+cat >.tmp/otelcol.env <<'ENV'
+FOXTRAIL_PUBLIC_URL=https://foxtrail.example.com
+FOXTRAIL_OTEL_TOKEN=placeholder
+DD_API_KEY=placeholder
+DD_SITE=datadoghq.com
+NEW_RELIC_LICENSE_KEY=placeholder
+NEW_RELIC_OTLP_ENDPOINT=https://otlp.nr-data.net
+ENV
+for file in collector/*.yaml; do
+  TOOL_ENV=.tmp/otelcol.env run_tool OTELCOL validate --config="$file" >.tmp/otelcol.out 2>&1 \
+    || { cat .tmp/otelcol.out; fail "otelcol-contrib validate $file"; }
+  echo "  ok: $file"
+done
+
+echo
+echo "make check: all checks passed"
