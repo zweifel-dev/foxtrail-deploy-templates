@@ -71,5 +71,5 @@ echo "public-repository hygiene: ${#existing[@]} files scanned, no problems"
 owner_lines="$(grep -In -- "$owner_marker" "${existing[@]}" || true)"
 if [[ -n "$owner_lines" ]]; then
   echo "Still waiting for the owner (not a failure):"
-  printf '  %s\n' "$owner_lines"
+  printf '%s\n' "$owner_lines" | sed 's/^/  /'
 fi
