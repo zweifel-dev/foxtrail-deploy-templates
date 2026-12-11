@@ -396,9 +396,13 @@ Start with the `foxtrail` container's log: `kubectl logs -n foxtrail deploy/foxt
 
 ## Getting a license key
 
-OWNER INPUT NEEDED: where clients request a license key (a web address or an email address).
+Every installation needs a key, Core included. Get one at [licensing.foxtrail.tech](https://licensing.foxtrail.tech):
 
-Core keys are free; Enterprise keys, which switch on single sign-on and the knowledge layer, are paid. Every installation needs a key, Core included.
+- **Core** is free: sign up at [licensing.foxtrail.tech/core](https://licensing.foxtrail.tech/core) with your work email and open the link it sends. The key is on that page and in your inbox.
+- **Enterprise**, which adds single sign-on, custom roles, the MCP usage audit, audience views and the knowledge layer, is paid per contributor, monthly or yearly: buy it at [licensing.foxtrail.tech/buy](https://licensing.foxtrail.tech/buy). The key is on the page as soon as the payment goes through, and in your inbox.
+- **Your licenses** ([licensing.foxtrail.tech/licenses](https://licensing.foxtrail.tech/licenses)) shows your keys again, upgrades Core to Enterprise and opens the billing portal.
+
+Prices and terms are at [foxtrail.tech](https://foxtrail.tech). Questions: support@foxtrail.tech.
 
 A key is one line of text. Store it as `FOXTRAIL_LICENSE_KEY` in Foxtrail's secret (or as `secrets/license.key` in the trial). When a renewed key arrives, Settings > License shows it with the sentence to put it in the secret; replace the value and restart Foxtrail.
 
