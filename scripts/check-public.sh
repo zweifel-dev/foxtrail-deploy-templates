@@ -4,7 +4,8 @@
 #   - a PEM block (a private key or certificate pasted into a file)
 #   - a 12-digit number (an AWS account id) other than 111122223333, the
 #     account id AWS's own documentation uses
-#   - an email address outside example.com (test/ is exempt: its files hold
+#   - an email address outside example.com and foxtrail.tech, the product's
+#     own public domain (test/ is exempt: its files hold
 #     only generated test values)
 #   - an em-dash
 # It also lists the places still waiting for the owner (owner_marker below),
@@ -53,10 +54,10 @@ while IFS= read -r hit; do
   address="${hit##*:}"
   domain="${address#*@}"
   domain="${domain,,}"
-  if [[ "$domain" == "example.com" || "$domain" == *.example.com ]]; then
+  if [[ "$domain" == "example.com" || "$domain" == *.example.com || "$domain" == "foxtrail.tech" ]]; then
     continue
   fi
-  report "email outside example.com: $hit"
+  report "email outside example.com and foxtrail.tech: $hit"
 done < <(grep -InoE '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}' "${email_files[@]}" || true)
 
 while IFS= read -r hit; do
