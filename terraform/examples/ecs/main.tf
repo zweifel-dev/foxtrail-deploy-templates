@@ -79,7 +79,7 @@ variable "database_security_group_id" {
 }
 
 module "foxtrail" {
-  # From your own copy: source = "git::https://github.com/zweifel-dev/foxtrail-deploy.git//terraform/ecs?ref=v0.1.0"
+  # From your own copy: source = "git::https://github.com/zweifel-dev/foxtrail-deploy-templates.git//terraform/ecs?ref=v0.1.0"
   source = "../../ecs"
 
   name                = "foxtrail"

@@ -161,7 +161,7 @@ Needs an AWS account. Uses Terraform 1.9 or later and the AWS provider 6.
    ```
 
    Do the same for DevLake (`acme/foxtrail-devlake` with keys `DB_URL` and `ENCRYPTION_SECRET`, see `examples/eks/secrets.md` for the values) and, with the Collector, `acme/foxtrail-collector` (`FOXTRAIL_OTEL_TOKEN`, plus `DD_API_KEY` or `NEW_RELIC_LICENSE_KEY`).
-3. Copy `terraform/examples/ecs/` to your own Terraform folder, change its module `source` to `git::https://github.com/zweifel-dev/foxtrail-deploy.git//terraform/ecs?ref=v0.1.0`, copy `terraform.tfvars.example` to `terraform.tfvars` and fill it in.
+3. Copy `terraform/examples/ecs/` to your own Terraform folder, change its module `source` to `git::https://github.com/zweifel-dev/foxtrail-deploy-templates.git//terraform/ecs?ref=v0.1.0`, copy `terraform.tfvars.example` to `terraform.tfvars` and fill it in.
 4. Apply:
 
    ```sh
@@ -410,7 +410,7 @@ A key is one line of text. Store it as `FOXTRAIL_LICENSE_KEY` in Foxtrail's secr
 
 The chart's `version` is this repository's release, and the git tag is `v<version>`. The chart's `appVersion` is the Foxtrail image tag the release was tested with; the ECS module's `image_tag` default and the Compose file's `FOXTRAIL_VERSION` default are the same. Each release has an entry in `CHANGELOG.md` with the versions it was tested with and anything you must do when upgrading.
 
-OWNER INPUT NEEDED: where the Foxtrail image is published and how clients get pull access. The templates default to `ghcr.io/zweifel-dev/foxtrail` and support a private registry either way: `imagePullSecrets` on EKS, `repository_credentials_arn` on ECS, `docker login` before the trial.
+The Foxtrail image is published on GitHub Container Registry as `ghcr.io/zweifel-dev/foxtrail`, which the templates use by default. Each Foxtrail release has its own version tag (for example `0.2.0`); use those in production. The `main` tag follows Foxtrail's newest build and is for trying changes before a release, never for production. To pull through your own registry instead, mirror the image and set `imagePullSecrets` on EKS, `repository_credentials_arn` on ECS, or `docker login` before the trial.
 
 Questions and problems: see `CONTRIBUTING.md`.
 
