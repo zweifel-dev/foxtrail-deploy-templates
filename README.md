@@ -398,7 +398,7 @@ Start with the `foxtrail` container's log: `kubectl logs -n foxtrail deploy/foxt
 
 OWNER INPUT NEEDED: where clients request a license key (a web address or an email address).
 
-Core keys are free; Enterprise keys, which switch on single sign-on and the knowledge layer, are paid. OWNER INPUT NEEDED: confirm this split before release.
+Core keys are free; Enterprise keys, which switch on single sign-on and the knowledge layer, are paid. Every installation needs a key, Core included.
 
 A key is one line of text. Store it as `FOXTRAIL_LICENSE_KEY` in Foxtrail's secret (or as `secrets/license.key` in the trial). When a renewed key arrives, Settings > License shows it with the sentence to put it in the secret; replace the value and restart Foxtrail.
 
