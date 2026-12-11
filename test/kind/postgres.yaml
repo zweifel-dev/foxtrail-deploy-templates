@@ -1,0 +1,65 @@
+# Test-only PostgreSQL for the kind smoke test (scripts/smoke-kind.sh). Not for
+# production: no persistence, no TLS. The Service is named postgres, a host
+# Foxtrail's migration step does not ask TLS from. At its first start it runs
+# database/create.sql through compose/10-create.sh, both mounted from the
+# ConfigMap foxtrail-db-init that the script creates.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres
+  labels:
+    app.kubernetes.io/name: postgres
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: postgres
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: postgres
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: postgres
+          image: postgres:16.16
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: postgres
+              containerPort: 5432
+          envFrom:
+            - secretRef:
+                name: postgres-test
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+            - name: init
+              mountPath: /foxtrail/create.sql
+              subPath: create.sql
+            - name: init
+              mountPath: /docker-entrypoint-initdb.d/10-create.sh
+              subPath: 10-create.sh
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "foxtrail"]
+            periodSeconds: 5
+      volumes:
+        - name: data
+          emptyDir: {}
+        - name: init
+          configMap:
+            name: foxtrail-db-init
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+spec:
+  selector:
+    app.kubernetes.io/name: postgres
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: postgres

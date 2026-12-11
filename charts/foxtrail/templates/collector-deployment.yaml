@@ -1,0 +1,105 @@
+{{- if .Values.collector.enabled }}
+{{- $secret := .Values.collector.secretName -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "foxtrail.collectorName" . }}
+  labels:
+    {{- include "foxtrail.labels" . | nindent 4 }}
+    app.kubernetes.io/component: collector
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "foxtrail.selectorLabels" (dict "ctx" . "component" "collector") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "foxtrail.podLabels" (dict "ctx" . "component" "collector") | nindent 8 }}
+      annotations:
+        # Restarts the Collector when its configuration changes.
+        checksum/config: {{ .Files.Get (include "foxtrail.collectorFile" .) | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: collector
+          image: {{ printf "%s:%s" .Values.collector.image.repository .Values.collector.image.tag | quote }}
+          imagePullPolicy: {{ .Values.collector.image.pullPolicy }}
+          args:
+            - --config=/etc/otelcol/config.yaml
+          ports:
+            - name: otlp-grpc
+              containerPort: 4317
+              protocol: TCP
+            - name: otlp-http
+              containerPort: 4318
+              protocol: TCP
+            - name: health
+              containerPort: 13133
+              protocol: TCP
+          env:
+            # The Collector sends to Foxtrail's public address: Foxtrail
+            # accepts only its public host name.
+            - name: FOXTRAIL_PUBLIC_URL
+              value: {{ include "foxtrail.publicUrl" . | quote }}
+            - name: FOXTRAIL_OTEL_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $secret }}
+                  key: FOXTRAIL_OTEL_TOKEN
+            {{- if eq .Values.collector.config "datadog" }}
+            - name: DD_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $secret }}
+                  key: DD_API_KEY
+            {{- end }}
+            {{- if eq .Values.collector.config "newrelic" }}
+            - name: NEW_RELIC_LICENSE_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $secret }}
+                  key: NEW_RELIC_LICENSE_KEY
+            {{- end }}
+            {{- range $name, $value := .Values.collector.env }}
+            - name: {{ $name }}
+              value: {{ $value | toString | quote }}
+            {{- end }}
+          securityContext:
+            {{- include "foxtrail.containerSecurity" . | nindent 12 }}
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - name: config
+              mountPath: /etc/otelcol
+              readOnly: true
+          livenessProbe:
+            httpGet:
+              path: /
+              port: health
+            periodSeconds: 20
+          readinessProbe:
+            httpGet:
+              path: /
+              port: health
+            periodSeconds: 10
+          resources:
+            {{- toYaml .Values.collector.resources | nindent 12 }}
+      volumes:
+        - name: config
+          configMap:
+            name: {{ include "foxtrail.collectorName" . }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+{{- end }}

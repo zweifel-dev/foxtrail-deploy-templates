@@ -1,0 +1,7 @@
+Deployment/foxtrail
+Deployment/foxtrail-devlake
+Ingress/foxtrail
+PersistentVolumeClaim/foxtrail
+Service/foxtrail
+Service/foxtrail-devlake
+ServiceAccount/foxtrail

@@ -1,0 +1,36 @@
+# Chart values for the kind smoke test (scripts/smoke-kind.sh).
+publicUrl: http://localhost:8000
+image:
+  repository: foxtrail
+  tag: smoke
+  pullPolicy: Never
+github:
+  appId: "1"
+initialAdmin:
+  email: admin@example.com
+ingress:
+  enabled: false
+persistence:
+  size: 2Gi
+  storageClass: standard
+# Small requests, so the pods fit on one kind node.
+resources:
+  foxtrail:
+    requests:
+      cpu: 100m
+      memory: 512Mi
+    limits:
+      memory: 4Gi
+  zoekt:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 1Gi
+devlake:
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 2Gi

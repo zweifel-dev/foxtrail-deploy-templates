@@ -1,0 +1,181 @@
+# Foxtrail trial on one machine. Not a production install: everything runs
+# on this one machine, with its own database and no backups.
+#
+#   cp .env.example .env          # then fill it in
+#   # put github-app.pem and license.key in secrets/ (see secrets/README.md)
+#   docker compose up -d                       # http://localhost:8000
+#   docker compose --profile https up -d       # with Caddy on 80 and 443
+#   docker compose --profile collector up -d   # with the OpenTelemetry Collector
+#
+# Upgrade: change FOXTRAIL_VERSION in .env, then docker compose up -d.
+# docker compose down -v deletes everything, the database included.
+
+name: foxtrail
+
+services:
+  postgres:
+    image: postgres:16.16
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      # Used once, by 10-create.sh, at the first start.
+      FOXTRAIL_DB_PASSWORD: ${FOXTRAIL_DB_PASSWORD:?set FOXTRAIL_DB_PASSWORD in .env}
+      DEVLAKE_DB_PASSWORD: ${DEVLAKE_DB_PASSWORD:?set DEVLAKE_DB_PASSWORD in .env}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      # The same database/create.sql a production install runs, at the first
+      # start of an empty volume.
+      - ../database/create.sql:/foxtrail/create.sql:ro
+      - ./10-create.sh:/docker-entrypoint-initdb.d/10-create.sh:ro
+    healthcheck:
+      # Over TCP: the server listens on TCP only after the first-start scripts.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "foxtrail"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    restart: unless-stopped
+
+  # The search sidecar: zoekt-webserver from Foxtrail's own image, on the
+  # Compose network only (not published), reading the index Foxtrail writes.
+  zoekt:
+    image: ${FOXTRAIL_IMAGE:-ghcr.io/zweifel-dev/foxtrail}:${FOXTRAIL_VERSION:-0.2.0}
+    command: ["zoekt-webserver", "-index", "/data/index", "-listen", ":6070", "-rpc", "-html=false"]
+    volumes:
+      - foxtrail-data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:6070/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    restart: unless-stopped
+
+  app:
+    image: ${FOXTRAIL_IMAGE:-ghcr.io/zweifel-dev/foxtrail}:${FOXTRAIL_VERSION:-0.2.0}
+    # No command: the image migrates the database, then serves on 8000.
+    environment:
+      FOXTRAIL_PUBLIC_URL: ${FOXTRAIL_PUBLIC_URL:-http://localhost:8000}
+      # Lets the Collector reach Foxtrail as http://app:8000 on this network.
+      FOXTRAIL_ALTERNATE_HOST: ${FOXTRAIL_ALTERNATE_HOST:-app}
+      FOXTRAIL_DATABASE_URL: postgresql://foxtrail:${FOXTRAIL_DB_PASSWORD}@postgres:5432/foxtrail
+      FOXTRAIL_SESSION_SECRET: ${FOXTRAIL_SESSION_SECRET:?set FOXTRAIL_SESSION_SECRET in .env}
+      FOXTRAIL_LICENSE_KEY_FILE: /run/secrets/foxtrail_license_key
+      FOXTRAIL_GITHUB_APP_ID: ${FOXTRAIL_GITHUB_APP_ID:?set FOXTRAIL_GITHUB_APP_ID in .env}
+      FOXTRAIL_GITHUB_APP_PRIVATE_KEY_FILE: /run/secrets/github_app_private_key
+      FOXTRAIL_INITIAL_ADMIN_EMAIL: ${FOXTRAIL_INITIAL_ADMIN_EMAIL:?set FOXTRAIL_INITIAL_ADMIN_EMAIL in .env}
+      FOXTRAIL_AUTH_MODE: ${FOXTRAIL_AUTH_MODE:-password}
+      FOXTRAIL_DEVLAKE_URL: http://devlake:8080
+      FOXTRAIL_ZOEKT_URL: http://zoekt:6070
+      FOXTRAIL_DATA_DIR: /data
+      FOXTRAIL_PORT: "8000"
+      CTAGS_COMMAND: /usr/bin/universal-ctags
+      FOXTRAIL_SCHEDULER_ENABLED: "true"
+      FOXTRAIL_DEVLAKE_SCHEMA: ${FOXTRAIL_DEVLAKE_SCHEMA:-devlake}
+      # Optional: passed only when set in .env.
+      FOXTRAIL_INITIAL_ADMIN_PASSWORD:
+      FOXTRAIL_OIDC_ISSUER:
+      FOXTRAIL_OIDC_CLIENT_ID:
+      FOXTRAIL_OIDC_CLIENT_SECRET:
+      FOXTRAIL_GITHUB_WEBHOOK_SECRET:
+      FOXTRAIL_MODEL_API_KEY:
+      FOXTRAIL_MODEL_BASE_URL:
+      FOXTRAIL_MODEL_ID:
+      FOXTRAIL_DELIVERY_COLLECT_CRON:
+      FOXTRAIL_DELIVERY_SYNC_MINUTES:
+    secrets:
+      - github_app_private_key
+      - foxtrail_license_key
+    volumes:
+      - foxtrail-data:/data
+    ports:
+      # This machine only. Use the https profile to serve other machines.
+      - "127.0.0.1:${FOXTRAIL_HOST_PORT:-8000}:8000"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8000/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      # The first start migrates the database before serving.
+      start_period: 10m
+    depends_on:
+      postgres:
+        condition: service_healthy
+      zoekt:
+        condition: service_started
+    restart: unless-stopped
+
+  # Apache DevLake. Not published: only Foxtrail reaches it, as http://devlake:8080.
+  devlake:
+    image: apache/devlake:v1.0.3-beta18
+    environment:
+      DB_URL: postgres://foxtrail_devlake:${DEVLAKE_DB_PASSWORD}@postgres:5432/foxtrail?sslmode=disable&search_path=devlake
+      ENCRYPTION_SECRET: ${DEVLAKE_ENCRYPTION_SECRET:?set DEVLAKE_ENCRYPTION_SECRET in .env}
+      PLUGIN_DIR: bin/plugins
+      REMOTE_PLUGIN_DIR: python/plugins
+      MODE: release
+      LOGGING_DIR: /app/logs
+      TZ: UTC
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:8080/version"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 5m
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Profile https: Caddy in front, on 80 and 443, with a Let's Encrypt
+  # certificate for a public name or its own CA for a private one (FOXTRAIL_TLS).
+  caddy:
+    image: caddy:2.11.9
+    profiles: ["https"]
+    environment:
+      FOXTRAIL_HOST: ${FOXTRAIL_HOST:-}
+      FOXTRAIL_TLS: ${FOXTRAIL_TLS:-acme}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    ports:
+      - "80:80"
+      - "443:443"
+    depends_on:
+      - app
+    restart: unless-stopped
+
+  # Profile collector: the OpenTelemetry Collector, receiving OTLP from agents
+  # on this machine and sending it to Foxtrail (and to Datadog or New Relic).
+  collector:
+    image: otel/opentelemetry-collector-contrib:0.166.0
+    profiles: ["collector"]
+    command: ["--config=/etc/otelcol/config.yaml"]
+    environment:
+      FOXTRAIL_PUBLIC_URL: http://app:8000
+      FOXTRAIL_OTEL_TOKEN: ${FOXTRAIL_OTEL_TOKEN:-}
+      DD_API_KEY:
+      DD_SITE:
+      NEW_RELIC_LICENSE_KEY:
+      NEW_RELIC_OTLP_ENDPOINT:
+    volumes:
+      - ../collector/${COLLECTOR_CONFIG_FILE:-foxtrail.yaml}:/etc/otelcol/config.yaml:ro
+    ports:
+      - "127.0.0.1:4317:4317"
+      - "127.0.0.1:4318:4318"
+    depends_on:
+      - app
+    restart: unless-stopped
+
+secrets:
+  github_app_private_key:
+    file: ./secrets/github-app.pem
+  foxtrail_license_key:
+    file: ./secrets/license.key
+
+volumes:
+  postgres-data:
+  # /data: git mirrors and the search index. Docker creates it owned by the
+  # image's user (uid 1000).
+  foxtrail-data:
+  caddy-data:
+  caddy-config:

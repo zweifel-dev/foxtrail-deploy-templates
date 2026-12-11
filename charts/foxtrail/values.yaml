@@ -1,0 +1,183 @@
+# Values for the Foxtrail chart. Every setting Foxtrail reads is named after
+# its environment variable in the comments. Secrets are never set here: the
+# chart reads them from existing Kubernetes Secrets whose keys are named
+# exactly as the variables (see examples/eks/secrets.md).
+
+# FOXTRAIL_PUBLIC_URL. The https:// address people and MCP clients use. Also
+# the OAuth issuer and the host Foxtrail accepts. Required.
+publicUrl: ""
+
+image:
+  repository: ghcr.io/zweifel-dev/foxtrail
+  # Empty: the chart's appVersion.
+  tag: ""
+  pullPolicy: IfNotPresent
+
+# Names of existing docker-registry Secrets, for a private registry.
+imagePullSecrets: []
+
+# The Secret Foxtrail's secret settings come from. Keys, named as the
+# variables: FOXTRAIL_DATABASE_URL, FOXTRAIL_SESSION_SECRET,
+# FOXTRAIL_LICENSE_KEY, FOXTRAIL_GITHUB_APP_PRIVATE_KEY, and when used
+# FOXTRAIL_INITIAL_ADMIN_PASSWORD, FOXTRAIL_OIDC_CLIENT_SECRET,
+# FOXTRAIL_GITHUB_WEBHOOK_SECRET, FOXTRAIL_MODEL_API_KEY.
+secrets:
+  name: foxtrail
+
+github:
+  # FOXTRAIL_GITHUB_APP_ID. Required.
+  appId: ""
+
+initialAdmin:
+  # FOXTRAIL_INITIAL_ADMIN_EMAIL. The first administrator, created at the
+  # first start. Harmless to leave set afterwards.
+  email: ""
+
+auth:
+  # FOXTRAIL_AUTH_MODE: password, or microsoft (single sign-on with Microsoft
+  # Entra ID, a Foxtrail Enterprise feature).
+  mode: password
+  oidc:
+    # FOXTRAIL_OIDC_ISSUER and FOXTRAIL_OIDC_CLIENT_ID, with mode microsoft.
+    # The client secret is FOXTRAIL_OIDC_CLIENT_SECRET in the Secret.
+    issuer: ""
+    clientId: ""
+
+model:
+  # FOXTRAIL_MODEL_BASE_URL and FOXTRAIL_MODEL_ID. Empty: Foxtrail's defaults.
+  baseUrl: ""
+  id: ""
+
+# FOXTRAIL_ALTERNATE_HOST. A second host name Foxtrail accepts.
+alternateHost: ""
+
+delivery:
+  # FOXTRAIL_DELIVERY_COLLECT_CRON: when DevLake collects (cron, UTC).
+  # Empty: Foxtrail's default, 0 */6 * * *.
+  collectCron: ""
+  # FOXTRAIL_DELIVERY_SYNC_MINUTES: how often Foxtrail copies DevLake's data.
+  # Empty: Foxtrail's default, 60.
+  syncMinutes: ""
+
+# FOXTRAIL_USAGE_RETENTION_DAYS, FOXTRAIL_PRODUCTS_ENABLED and
+# FOXTRAIL_AI_ATTRIBUTION_ENABLED. Empty: Foxtrail's defaults.
+usageRetentionDays: ""
+productsEnabled: ""
+aiAttributionEnabled: ""
+
+# Any other FOXTRAIL_* setting, as plain values. Each organization can also
+# change most of these on Settings; the environment only sets the start value.
+env: {}
+#  FOXTRAIL_METRICS_TIMEZONE: Europe/London
+
+# Names of other secret settings, read from the Secret above under the same key.
+secretEnv: []
+#  - FOXTRAIL_DEVLAKE_DATABASE_URL
+
+# Starting points, not measurements. Watch memory during the first full sync
+# and adjust. Foxtrail's own guide suggests 4 vCPU and 16 GiB for a large
+# estate and far less for a small one.
+resources:
+  foxtrail:
+    requests:
+      cpu: "1"
+      memory: 4Gi
+    limits:
+      memory: 16Gi
+  zoekt:
+    requests:
+      cpu: 250m
+      memory: 1Gi
+    limits:
+      memory: 4Gi
+
+probes:
+  # Foxtrail opens its port only after `foxtrail migrate` has finished. The
+  # startup probe allows failureThreshold x 10 seconds (90: 15 minutes).
+  startupFailureThreshold: 90
+  # Liveness and startup ask this path; readiness asks /healthz. /livez
+  # answers while the process serves and checks neither the database nor
+  # zoekt, so an outage of either takes Foxtrail out of the load balancer
+  # without restarting it.
+  livenessPath: /livez
+
+# Extra annotations on the Foxtrail pod.
+podAnnotations: {}
+
+persistence:
+  # /data holds the git mirrors and the search index. Starting point: Foxtrail's
+  # guide suggests about 200 GiB for a large estate.
+  size: 100Gi
+  # Empty: the cluster's default StorageClass. See examples/eks/storageclass-gp3.yaml.
+  storageClass: ""
+  # Use an existing PersistentVolumeClaim instead of creating one.
+  existingClaim: ""
+
+ingress:
+  enabled: true
+  className: alb
+  # internal, or internet-facing. With internal, GitHub cannot deliver
+  # webhooks; repositories refresh on the schedule instead.
+  scheme: internal
+  # ACM certificate for publicUrl's host. Required when enabled.
+  certificateArn: ""
+  # Merged over the chart's AWS Load Balancer Controller annotations.
+  annotations: {}
+
+devlake:
+  image:
+    repository: apache/devlake
+    tag: v1.0.3-beta18
+    pullPolicy: IfNotPresent
+  # Secret with DB_URL and ENCRYPTION_SECRET.
+  secretName: foxtrail-devlake
+  # FOXTRAIL_DEVLAKE_SCHEMA: the schema DevLake writes in Foxtrail's database.
+  schema: devlake
+  resources:
+    requests:
+      cpu: 500m
+      memory: 1Gi
+    limits:
+      memory: 4Gi
+
+collector:
+  enabled: false
+  # foxtrail, datadog or newrelic: which of the files in collector/ to run.
+  config: foxtrail
+  image:
+    repository: otel/opentelemetry-collector-contrib
+    tag: "0.166.0"
+    pullPolicy: IfNotPresent
+  # Secret with FOXTRAIL_OTEL_TOKEN, and DD_API_KEY (datadog) or
+  # NEW_RELIC_LICENSE_KEY (newrelic).
+  secretName: foxtrail-collector
+  # Plain settings: DD_SITE (default datadoghq.com), NEW_RELIC_OTLP_ENDPOINT
+  # (default https://otlp.nr-data.net).
+  env: {}
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 512Mi
+
+networkPolicy:
+  # Off by default: EKS enforces NetworkPolicies only when the VPC CNI's
+  # network policy agent is switched on.
+  enabled: false
+  # Namespaces whose pods may send to the Collector on 4317 and 4318.
+  collectorFrom: []
+
+# The image is linux/amd64 only.
+nodeSelector:
+  kubernetes.io/arch: amd64
+tolerations: []
+affinity: {}
+
+serviceAccount:
+  # Annotations on the ServiceAccount (for example for IAM roles for service
+  # accounts). Foxtrail itself needs no AWS permissions.
+  annotations: {}
+
+# Overrides the resource names (default: the release name).
+fullnameOverride: ""

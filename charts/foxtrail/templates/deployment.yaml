@@ -1,0 +1,159 @@
+{{- $claim := default (include "foxtrail.fullname" .) .Values.persistence.existingClaim -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "foxtrail.fullname" . }}
+  labels:
+    {{- include "foxtrail.labels" . | nindent 4 }}
+    app.kubernetes.io/component: foxtrail
+spec:
+  # Exactly one copy. Every Foxtrail process runs the sync runner, whose
+  # one-sync-at-a-time lock is held in the process, so two copies would sync
+  # at the same time and both write /data. Recreate stops the old copy before
+  # the new one starts; an upgrade has a short outage while it migrates.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "foxtrail.selectorLabels" (dict "ctx" . "component" "foxtrail") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "foxtrail.podLabels" (dict "ctx" . "component" "foxtrail") | nindent 8 }}
+      annotations:
+        # Rolls the pod when a setting in the values changes.
+        checksum/env: {{ include "foxtrail.env" . | sha256sum }}
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      serviceAccountName: {{ include "foxtrail.fullname" . }}
+      automountServiceAccountToken: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- range . }}
+        - name: {{ . }}
+        {{- end }}
+      {{- end }}
+      # Both containers run as uid and gid 1000, the image's own user, so the
+      # search sidecar can read the shards Foxtrail writes. OnRootMismatch
+      # keeps a large volume from being re-owned at every start.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      terminationGracePeriodSeconds: 60
+      containers:
+        - name: foxtrail
+          image: {{ include "foxtrail.image" . | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          # No command or args: the image migrates the database, then serves on 8000.
+          ports:
+            - name: http
+              containerPort: 8000
+              protocol: TCP
+          env:
+            {{- include "foxtrail.env" . | nindent 12 }}
+          securityContext:
+            {{- include "foxtrail.containerSecurity" . | nindent 12 }}
+            # Liquibase and git write under the home folder.
+            readOnlyRootFilesystem: false
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: tmp
+              mountPath: /tmp
+          # The port opens only after the migration, which may take a while
+          # on a large database: startupFailureThreshold x 10 seconds.
+          # The Host header is localhost because Foxtrail answers only its
+          # public host name and localhost.
+          startupProbe:
+            httpGet:
+              path: {{ .Values.probes.livenessPath }}
+              port: http
+              httpHeaders:
+                - name: Host
+                  value: localhost
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: {{ .Values.probes.startupFailureThreshold }}
+          # Liveness checks only that the process serves, never the database
+          # or zoekt, so their outage does not restart Foxtrail in a loop.
+          livenessProbe:
+            httpGet:
+              path: {{ .Values.probes.livenessPath }}
+              port: http
+              httpHeaders:
+                - name: Host
+                  value: localhost
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 3
+          # Readiness: the database answers and zoekt answers within 2 seconds.
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          resources:
+            {{- toYaml .Values.resources.foxtrail | nindent 12 }}
+        - name: zoekt
+          image: {{ include "foxtrail.image" . | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          # The image's entrypoint runs any command it is given. zoekt listens
+          # on the loopback address only: nothing outside the pod reaches it.
+          args:
+            - zoekt-webserver
+            - -index
+            - /data/index
+            - -listen
+            - 127.0.0.1:6070
+            - -rpc
+            - -html=false
+          securityContext:
+            {{- include "foxtrail.containerSecurity" . | nindent 12 }}
+            readOnlyRootFilesystem: false
+          volumeMounts:
+            - name: data
+              mountPath: /data
+          # exec probes, because the kubelet cannot reach the loopback address.
+          livenessProbe:
+            exec:
+              command: ["wget", "-q", "-O", "/dev/null", "http://127.0.0.1:6070/healthz"]
+            initialDelaySeconds: 10
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 3
+          readinessProbe:
+            exec:
+              command: ["wget", "-q", "-O", "/dev/null", "http://127.0.0.1:6070/readyz"]
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          resources:
+            {{- toYaml .Values.resources.zoekt | nindent 12 }}
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: {{ $claim }}
+        - name: tmp
+          emptyDir: {}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

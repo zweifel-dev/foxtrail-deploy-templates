@@ -1,0 +1,37 @@
+# Foxtrail's environment as the chart and the ECS module set it (spec FR-17).
+# Read by scripts/check-render.sh and terraform/ecs/tests/plan.tftest.hcl.
+# One setting per line: NAME SOURCE WHEN
+#   SOURCE  value: a plain value
+#           secret: read from the secret, under a key named as the variable
+#           optional-secret: the same, but the key may be missing
+#   WHEN    all, password or microsoft (the sign-in mode), or set (only when
+#           the values set it)
+FOXTRAIL_PUBLIC_URL value all
+FOXTRAIL_DATABASE_URL secret all
+FOXTRAIL_SESSION_SECRET secret all
+FOXTRAIL_LICENSE_KEY secret all
+FOXTRAIL_GITHUB_APP_ID value all
+FOXTRAIL_GITHUB_APP_PRIVATE_KEY secret all
+FOXTRAIL_INITIAL_ADMIN_EMAIL value all
+FOXTRAIL_INITIAL_ADMIN_PASSWORD optional-secret password
+FOXTRAIL_AUTH_MODE value all
+FOXTRAIL_OIDC_ISSUER value microsoft
+FOXTRAIL_OIDC_CLIENT_ID value microsoft
+FOXTRAIL_OIDC_CLIENT_SECRET secret microsoft
+FOXTRAIL_GITHUB_WEBHOOK_SECRET optional-secret all
+FOXTRAIL_MODEL_API_KEY optional-secret all
+FOXTRAIL_MODEL_BASE_URL value set
+FOXTRAIL_MODEL_ID value set
+FOXTRAIL_ALTERNATE_HOST value set
+FOXTRAIL_DEVLAKE_URL value all
+FOXTRAIL_ZOEKT_URL value all
+FOXTRAIL_DATA_DIR value all
+FOXTRAIL_PORT value all
+CTAGS_COMMAND value all
+FOXTRAIL_SCHEDULER_ENABLED value all
+FOXTRAIL_DEVLAKE_SCHEMA value all
+FOXTRAIL_DELIVERY_COLLECT_CRON value set
+FOXTRAIL_DELIVERY_SYNC_MINUTES value set
+FOXTRAIL_USAGE_RETENTION_DAYS value set
+FOXTRAIL_PRODUCTS_ENABLED value set
+FOXTRAIL_AI_ATTRIBUTION_ENABLED value set

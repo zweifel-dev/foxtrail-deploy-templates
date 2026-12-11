@@ -1,0 +1,156 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Foxtrail chart values",
+  "type": "object",
+  "required": ["publicUrl", "secrets", "github", "initialAdmin"],
+  "properties": {
+    "publicUrl": {
+      "description": "FOXTRAIL_PUBLIC_URL: https://, or http://localhost[:port] for a local test only.",
+      "type": "string",
+      "pattern": "^(https://[^/]+|http://localhost(:[0-9]+)?)/?$"
+    },
+    "image": {
+      "type": "object",
+      "properties": {
+        "repository": {"type": "string", "minLength": 1},
+        "tag": {"type": "string", "not": {"const": "latest"}},
+        "pullPolicy": {"enum": ["Always", "IfNotPresent", "Never"]}
+      }
+    },
+    "imagePullSecrets": {"type": "array", "items": {"type": "string", "minLength": 1}},
+    "secrets": {
+      "type": "object",
+      "required": ["name"],
+      "properties": {"name": {"type": "string", "minLength": 1}}
+    },
+    "github": {
+      "type": "object",
+      "required": ["appId"],
+      "properties": {
+        "appId": {
+          "anyOf": [
+            {"type": "integer", "minimum": 1},
+            {"type": "string", "pattern": "^[0-9]+$"}
+          ]
+        }
+      }
+    },
+    "initialAdmin": {
+      "type": "object",
+      "required": ["email"],
+      "properties": {"email": {"type": "string", "pattern": "^[^@\\s]+@[^@\\s]+$"}}
+    },
+    "auth": {
+      "type": "object",
+      "properties": {
+        "mode": {"enum": ["password", "microsoft"]},
+        "oidc": {
+          "type": "object",
+          "properties": {
+            "issuer": {"type": "string"},
+            "clientId": {"type": "string"}
+          }
+        }
+      },
+      "if": {"properties": {"mode": {"const": "microsoft"}}, "required": ["mode"]},
+      "then": {
+        "properties": {
+          "oidc": {
+            "required": ["issuer", "clientId"],
+            "properties": {
+              "issuer": {"type": "string", "pattern": "^https://"},
+              "clientId": {"type": "string", "minLength": 1}
+            }
+          }
+        }
+      }
+    },
+    "model": {
+      "type": "object",
+      "properties": {
+        "baseUrl": {"type": "string"},
+        "id": {"type": "string"}
+      }
+    },
+    "alternateHost": {"type": "string"},
+    "delivery": {
+      "type": "object",
+      "properties": {
+        "collectCron": {"type": "string"},
+        "syncMinutes": {"type": ["string", "integer"]}
+      }
+    },
+    "usageRetentionDays": {"type": ["string", "integer"]},
+    "productsEnabled": {"type": ["string", "boolean"]},
+    "aiAttributionEnabled": {"type": ["string", "boolean"]},
+    "env": {
+      "type": "object",
+      "additionalProperties": {"type": ["string", "number", "boolean"]}
+    },
+    "secretEnv": {"type": "array", "items": {"type": "string", "pattern": "^[A-Z_][A-Z0-9_]*$"}},
+    "probes": {
+      "type": "object",
+      "properties": {
+        "startupFailureThreshold": {"type": "integer", "minimum": 1},
+        "livenessPath": {"type": "string", "pattern": "^/"}
+      }
+    },
+    "podAnnotations": {"type": "object"},
+    "persistence": {
+      "type": "object",
+      "properties": {
+        "size": {"type": "string"},
+        "storageClass": {"type": "string"},
+        "existingClaim": {"type": "string"}
+      }
+    },
+    "ingress": {
+      "type": "object",
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "className": {"type": "string"},
+        "scheme": {"enum": ["internal", "internet-facing"]},
+        "certificateArn": {"type": "string"},
+        "annotations": {"type": "object"}
+      },
+      "if": {"properties": {"enabled": {"const": true}}, "required": ["enabled"]},
+      "then": {
+        "properties": {"certificateArn": {"type": "string", "pattern": "^arn:aws[a-z-]*:acm:"}}
+      }
+    },
+    "devlake": {
+      "type": "object",
+      "properties": {
+        "image": {
+          "type": "object",
+          "properties": {
+            "repository": {"type": "string", "minLength": 1},
+            "tag": {"type": "string", "minLength": 1}
+          }
+        },
+        "secretName": {"type": "string", "minLength": 1},
+        "schema": {"type": "string", "pattern": "^[a-z_][a-z0-9_]{0,62}$"}
+      }
+    },
+    "collector": {
+      "type": "object",
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "config": {"enum": ["foxtrail", "datadog", "newrelic"]},
+        "secretName": {"type": "string", "minLength": 1},
+        "env": {"type": "object", "additionalProperties": {"type": "string"}}
+      }
+    },
+    "networkPolicy": {
+      "type": "object",
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "collectorFrom": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "nodeSelector": {"type": "object"},
+    "tolerations": {"type": "array"},
+    "affinity": {"type": "object"},
+    "fullnameOverride": {"type": "string"}
+  }
+}

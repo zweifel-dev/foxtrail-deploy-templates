@@ -1,0 +1,35 @@
+Foxtrail is starting at {{ include "foxtrail.publicUrl" . }}
+
+The first start migrates the database before Foxtrail serves. Follow it with:
+
+  kubectl logs -n {{ .Release.Namespace }} deploy/{{ include "foxtrail.fullname" . }} -c foxtrail -f
+
+A list of configuration errors at the top of that log means a setting or a
+key in Secret "{{ .Values.secrets.name }}" is missing or wrong.
+
+{{- if .Values.ingress.enabled }}
+
+The load balancer ({{ .Values.ingress.scheme }}) takes a few minutes. Its address:
+
+  kubectl get ingress -n {{ .Release.Namespace }} {{ include "foxtrail.fullname" . }}
+
+Point a DNS record for {{ include "foxtrail.publicHost" . }} at it.
+{{- end }}
+
+Sign in as {{ .Values.initialAdmin.email }}{{ if eq .Values.auth.mode "password" }} with the one-time password from FOXTRAIL_INITIAL_ADMIN_PASSWORD{{ end }}.
+
+{{- if .Values.collector.enabled }}
+
+Agent telemetry: on Integrations > Agent telemetry, create an ingestion
+token, store it as FOXTRAIL_OTEL_TOKEN in Secret "{{ .Values.collector.secretName }}",
+then restart the Collector:
+
+  kubectl rollout restart -n {{ .Release.Namespace }} deploy/{{ include "foxtrail.collectorName" . }}
+
+Agents in the cluster send OTLP to
+  http://{{ include "foxtrail.collectorName" . }}.{{ .Release.Namespace }}:4318 (HTTP) or :4317 (gRPC).
+{{- else }}
+
+Agent telemetry: create an ingestion token on Integrations > Agent telemetry
+and point your agents at {{ include "foxtrail.publicUrl" . }}/api/otel.
+{{- end }}

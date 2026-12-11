@@ -1,0 +1,13 @@
+{{- if .Values.collector.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "foxtrail.collectorName" . }}
+  labels:
+    {{- include "foxtrail.labels" . | nindent 4 }}
+    app.kubernetes.io/component: collector
+data:
+  # A copy of collector/ in this repository, chosen by collector.config.
+  config.yaml: |
+    {{- .Files.Get (include "foxtrail.collectorFile" .) | nindent 4 }}
+{{- end }}

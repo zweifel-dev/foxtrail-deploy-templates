@@ -1,0 +1,10 @@
+ConfigMap/foxtrail-collector
+Deployment/foxtrail
+Deployment/foxtrail-collector
+Deployment/foxtrail-devlake
+Ingress/foxtrail
+PersistentVolumeClaim/foxtrail
+Service/foxtrail
+Service/foxtrail-collector
+Service/foxtrail-devlake
+ServiceAccount/foxtrail

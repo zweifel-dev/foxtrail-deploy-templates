@@ -1,0 +1,104 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "foxtrail.devlakeName" . }}
+  labels:
+    {{- include "foxtrail.labels" . | nindent 4 }}
+    app.kubernetes.io/component: devlake
+spec:
+  # DevLake runs one copy. Its API has no authentication: only Foxtrail
+  # reaches it, through a ClusterIP Service, never through the Ingress.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "foxtrail.selectorLabels" (dict "ctx" . "component" "devlake") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "foxtrail.podLabels" (dict "ctx" . "component" "devlake") | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- range . }}
+        - name: {{ . }}
+        {{- end }}
+      {{- end }}
+      # The image's own user, devlake (uid and gid 1010), given by number so
+      # Kubernetes can check that it is not root.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1010
+        runAsGroup: 1010
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: devlake
+          image: {{ printf "%s:%s" .Values.devlake.image.repository .Values.devlake.image.tag | quote }}
+          imagePullPolicy: {{ .Values.devlake.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          env:
+            # DB_URL: postgres://foxtrail_devlake:<password>@<host>:5432/foxtrail?sslmode=require&search_path=devlake
+            # ENCRYPTION_SECRET encrypts the tool tokens DevLake stores. Set it
+            # once, back it up, never change it.
+            - name: DB_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.devlake.secretName }}
+                  key: DB_URL
+            - name: ENCRYPTION_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.devlake.secretName }}
+                  key: ENCRYPTION_SECRET
+            - name: PLUGIN_DIR
+              value: bin/plugins
+            - name: REMOTE_PLUGIN_DIR
+              value: python/plugins
+            - name: MODE
+              value: release
+            - name: LOGGING_DIR
+              value: /app/logs
+            - name: TZ
+              value: UTC
+          securityContext:
+            {{- include "foxtrail.containerSecurity" . | nindent 12 }}
+            # DevLake writes its logs under /app/logs.
+            readOnlyRootFilesystem: false
+          # DevLake migrates its schema at start.
+          startupProbe:
+            httpGet:
+              path: /version
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 60
+          livenessProbe:
+            httpGet:
+              path: /version
+              port: http
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /version
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          resources:
+            {{- toYaml .Values.devlake.resources | nindent 12 }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
