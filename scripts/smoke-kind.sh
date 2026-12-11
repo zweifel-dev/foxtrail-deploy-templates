@@ -131,12 +131,12 @@ forward_pid=""
 list_repos() {
   kubectl exec deploy/foxtrail -c zoekt -- wget -q -O - --header 'Content-Type: application/json' \
     --post-data '{"Q":"r:","Opts":{"Field":0}}' http://127.0.0.1:6070/api/list \
-    | grep -o '"Name":"[^"]*"' | sort -u | wc -l
+    | grep -o '"Name":"[^"/]*/[^"]*"' | sort -u | wc -l
 }
 kubectl exec deploy/foxtrail -c foxtrail -- foxtrail synthetic load --profile tiny --schema devlake_fixture --index --yes
 before_count="$(list_repos)"
 [[ "$before_count" -gt 0 ]] || fail "zoekt lists no repositories after the synthetic load"
-echo "  ok: zoekt lists $before_count name(s)"
+echo "  ok: zoekt lists $before_count repositories"
 
 pod_before="$(kubectl get pods -l app.kubernetes.io/component=foxtrail -o jsonpath='{.items[0].metadata.name}')"
 pvc_before="$(kubectl get pvc foxtrail -o jsonpath='{.metadata.uid}')"
@@ -156,8 +156,8 @@ for _ in $(seq 1 30); do
   [[ "$after_count" -gt 0 ]] && break
   sleep 2
 done
-[[ "$after_count" == "$before_count" ]] || fail "zoekt lists $after_count name(s) after the upgrade, $before_count before"
-echo "  ok: zoekt still lists $after_count name(s) after the upgrade"
+[[ "$after_count" == "$before_count" ]] || fail "zoekt lists $after_count repositories after the upgrade, $before_count before"
+echo "  ok: zoekt still lists $after_count repositories after the upgrade"
 
 echo
 echo "smoke-kind: all checks passed"

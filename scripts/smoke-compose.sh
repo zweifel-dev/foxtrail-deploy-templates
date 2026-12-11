@@ -122,10 +122,10 @@ step "synthetic tiny load, indexed, then zoekt lists it"
 compose exec -T app foxtrail synthetic load --profile tiny --schema devlake_fixture --index --yes
 listed="$(compose exec -T zoekt wget -q -O - --header 'Content-Type: application/json' \
   --post-data '{"Q":"r:","Opts":{"Field":0}}' http://127.0.0.1:6070/api/list)"
-count="$(grep -o '"Name":"[^"]*"' <<<"$listed" | sort -u | wc -l)"
+count="$(grep -o '"Name":"[^"/]*/[^"]*"' <<<"$listed" | sort -u | wc -l)"
 [[ "$count" -gt 0 ]] || fail "zoekt lists no repositories: $listed"
-echo "  ok: zoekt lists $count name(s), from shards Foxtrail wrote to the shared volume:"
-grep -o '"Name":"[^"]*"' <<<"$listed" | sort -u | sed 's/^/    /'
+echo "  ok: zoekt lists $count repositories, from shards Foxtrail wrote to the shared volume:"
+grep -o '"Name":"[^"/]*/[^"]*"' <<<"$listed" | sort -u | sed 's/^/    /'
 
 echo
 echo "smoke-compose: all checks passed"
