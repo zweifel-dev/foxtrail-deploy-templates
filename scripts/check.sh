@@ -109,8 +109,9 @@ sed -n '/^services:$/,/^YAML$/p' generic/docker-vm/install.sh | sed '$d' >.tmp/m
 services="$(docker compose -f compose/compose.yaml -f .tmp/managed-db.override.yaml --env-file .tmp/managed-db.env \
   --profile https config --services | sort | tr '\n' ' ')"
 [[ "$services" == "app caddy devlake zoekt " ]] || fail "managed-database override: services are $services"
-docker compose -f compose/compose.yaml -f .tmp/managed-db.override.yaml --env-file .tmp/managed-db.env \
-  --profile https config | grep -q 'DB_URL: postgres://foxtrail_devlake:x@db.acme.example.com' \
+rendered="$(docker compose -f compose/compose.yaml -f .tmp/managed-db.override.yaml --env-file .tmp/managed-db.env \
+  --profile https config)"
+grep -q 'DB_URL: postgres://foxtrail_devlake:x@db.acme.example.com' <<<"$rendered" \
   || fail "managed-database override: DevLake does not use DEVLAKE_DATABASE_URL"
 echo "  ok: generic/docker-vm managed-database override"
 for tls in acme internal; do
