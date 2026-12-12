@@ -29,7 +29,7 @@ In the Helm chart, plain settings are values and secret settings are keys in the
 | `FOXTRAIL_DELIVERY_COLLECT_CRON`, `FOXTRAIL_DELIVERY_SYNC_MINUTES` | no | `delivery.collectCron`, `delivery.syncMinutes` | When DevLake collects (cron, UTC; default `0 */6 * * *`) and how often Foxtrail copies its data (default 60 minutes). |
 | `FOXTRAIL_USAGE_RETENTION_DAYS`, `FOXTRAIL_PRODUCTS_ENABLED`, `FOXTRAIL_AI_ATTRIBUTION_ENABLED` | no | `usageRetentionDays`, `productsEnabled`, `aiAttributionEnabled` | Unset: Foxtrail's defaults. |
 | `HTTPS_PROXY`, `NO_PROXY` | no | `env` | For a network that requires a proxy. |
-| Any other `FOXTRAIL_*` delivery, metrics, flow, investment, quality, AI or story setting | no | `env` | Each organization can change these on **Settings**; the environment only sets the starting value. Foxtrail's own docs list them: [Environment variables](https://foxtrail.tech/docs/administration/deployment#environment-variables), also at `<your public URL>/docs` in your installation. |
+| Any other `FOXTRAIL_*` delivery, metrics, flow, investment, quality, AI or story setting | no | `env` | Each organization can change these on **Settings**; the environment only sets the starting value. Foxtrail's own docs list them: [Environment variables](https://docs.foxtrail.tech/administration/deployment#environment-variables), also at `<your public URL>/docs` in your installation. |
 
 Not passed:
 

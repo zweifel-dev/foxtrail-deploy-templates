@@ -2,13 +2,13 @@
 
 Optional. With it, Foxtrail knows which agent made a change, what the run cost and which commits it made.
 
-First create an ingestion token: in Foxtrail, an administrator opens **Integrations > Agent telemetry**, turns it on and creates one. No license key is involved. See also Foxtrail's guide [Send agent telemetry](https://foxtrail.tech/docs/delivery/agent-telemetry).
+First create an ingestion token: in Foxtrail, an administrator opens **Integrations > Agent telemetry**, turns it on and creates one. No license key is involved. See also Foxtrail's guide [Send agent telemetry](https://docs.foxtrail.tech/delivery/agent-telemetry).
 
 Foxtrail takes traces and logs at `<your public URL>/api/otel`: OTLP over HTTP (protobuf or JSON, optionally gzip, at most 5 MB per request after decompression, no gRPC), with the token as the bearer token.
 
 ## The Foxtrail SDK
 
-For agent frameworks (Claude Agent SDK, Strands, LangChain and LangGraph, OpenAI Agents SDK, Vercel AI SDK, Mastra and others) and Claude Code run from scripts or CI. Install `foxtrail-sdk` with pip or npm, set `FOXTRAIL_URL` and `FOXTRAIL_TOKEN`, and add one line. It sends only structural fields. See the [developer guide](https://foxtrail.tech/docs/developers/overview).
+For agent frameworks (Claude Agent SDK, Strands, LangChain and LangGraph, OpenAI Agents SDK, Vercel AI SDK, Mastra and others) and Claude Code run from scripts or CI. Install `foxtrail-sdk` with pip or npm, set `FOXTRAIL_URL` and `FOXTRAIL_TOKEN`, and add one line. It sends only structural fields. See the [developer guide](https://docs.foxtrail.tech/developers/overview).
 
 ## Send directly
 

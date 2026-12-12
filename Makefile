@@ -22,4 +22,4 @@ smoke-kind: ## Install the chart in a kind cluster with the image from FOXTRAIL_
 	@scripts/smoke-kind.sh
 
 fmt: ## Format the Terraform files in place
-	@source scripts/lib.sh && cd terraform && run_tool TERRAFORM fmt -recursive
+	@source scripts/lib.sh && run_tool TERRAFORM fmt -recursive

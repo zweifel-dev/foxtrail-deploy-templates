@@ -2,18 +2,19 @@
 # make check: every static check, in order, stopping at the first failure.
 # Needs Docker (every tool runs from its pinned image in tools.versions) and
 # network access to pull the images, the Kubernetes JSON schemas and the
-# Terraform AWS provider. No AWS account, cluster or GitHub Actions.
+# Terraform providers. No AWS account, cluster or GitHub Actions.
 #
 #   1. public-repository hygiene           scripts/check-public.sh
 #   2. version agreement                   scripts/check-versions.sh
-#   3. shellcheck                          scripts/*.sh compose/*.sh generic/*/*.sh
+#   3. shellcheck                          scripts/*.sh compose/*.sh generic/*/*.sh aws/*/*.sh
 #   4. helm lint --strict and helm template | kubeconform -strict
-#      (Helm 3 and 4, every examples/eks/values*.yaml, generic/kubernetes/
+#      (Helm 3 and 4, every aws/eks/values*.yaml, generic/kubernetes/
 #      values.yaml and test/presets/*.yaml, each schema version), and
 #      kubeconform on generic/kubernetes/postgres.yaml
 #   5. values schema: publicUrl rules
 #   6. render assertions                   scripts/check-render.sh
-#   7. terraform fmt, init, validate (module and example), test (module)
+#   7. terraform fmt; init and validate in every folder with a versions.tf,
+#      and test where it has tests/
 #   8. docker compose config, with and without each profile, and with the
 #      managed-database override generic/docker-vm/install.sh writes;
 #      caddy validate
@@ -28,14 +29,14 @@ scripts/check-public.sh
 scripts/check-versions.sh
 
 step "shellcheck"
-run_tool SHELLCHECK -x scripts/*.sh compose/*.sh generic/*/*.sh
-echo "  ok: scripts/*.sh compose/*.sh generic/*/*.sh"
+run_tool SHELLCHECK -x scripts/*.sh compose/*.sh generic/*/*.sh aws/*/*.sh
+echo "  ok: scripts/*.sh compose/*.sh generic/*/*.sh aws/*/*.sh"
 
 read -r -a schema_versions <<<"$(tool_version K8S_SCHEMA_VERSIONS)"
 # GKE's own kinds have no schema in kubeconform's catalog.
 skip_kinds=ManagedCertificate,FrontendConfig
 for helm in HELM3 HELM4; do
-  for values in examples/eks/values*.yaml generic/kubernetes/values.yaml test/presets/*.yaml; do
+  for values in aws/eks/values*.yaml generic/kubernetes/values.yaml test/presets/*.yaml; do
     step "$helm: lint and kubeconform: $values"
     run_tool "$helm" lint --strict charts/foxtrail -f "$values"
     for version in "${schema_versions[@]}"; do
@@ -46,9 +47,9 @@ for helm in HELM3 HELM4; do
   done
 done
 for version in "${schema_versions[@]}"; do
-  step "kubeconform: examples/eks/storageclass-gp3.yaml generic/kubernetes/postgres.yaml ($version)"
+  step "kubeconform: aws/eks/storageclass-gp3.yaml generic/kubernetes/postgres.yaml ($version)"
   run_tool KUBECONFORM -strict -summary -cache .tmp/kubeconform-cache \
-    -kubernetes-version "$version" examples/eks/storageclass-gp3.yaml generic/kubernetes/postgres.yaml
+    -kubernetes-version "$version" aws/eks/storageclass-gp3.yaml generic/kubernetes/postgres.yaml
 done
 
 step "values schema: publicUrl"
@@ -66,15 +67,29 @@ done
 
 scripts/check-render.sh
 
+# Every Terraform module and template: each folder with a versions.tf.
+# fmt -recursive skips hidden folders such as .terraform.
 step "terraform fmt"
-(cd terraform && run_tool TERRAFORM fmt -check -recursive -diff)
+run_tool TERRAFORM fmt -check -recursive -diff
 echo "  ok"
-for dir in terraform/ecs terraform/examples/ecs; do
+mapfile -t terraform_dirs < <(find . -name .terraform -prune -o -name versions.tf -exec dirname {} \; | sed 's|^\./||' | sort)
+[[ "${#terraform_dirs[@]}" -gt 0 ]] || fail "no Terraform folders (versions.tf) found"
+for dir in "${terraform_dirs[@]}"; do
   step "terraform init and validate: $dir"
   (cd "$dir" && run_tool TERRAFORM init -backend=false -input=false >/dev/null && run_tool TERRAFORM validate)
+  if [[ -d "$dir/tests" ]]; then
+    step "terraform test: $dir"
+    (cd "$dir" && run_tool TERRAFORM test)
+  fi
 done
-step "terraform test: terraform/ecs"
-(cd terraform/ecs && run_tool TERRAFORM test)
+# aws/ecs-ec2 is aws/ecs-fargate with capacity.tf of its own: the other .tf
+# files are the same.
+for file in aws/ecs-fargate/*.tf; do
+  name="$(basename "$file")"
+  [[ "$name" == capacity.tf ]] && continue
+  cmp -s "$file" "aws/ecs-ec2/$name" || fail "aws/ecs-ec2/$name differs from aws/ecs-fargate/$name (only capacity.tf may differ)"
+done
+echo "  ok: aws/ecs-ec2 and aws/ecs-fargate differ only in capacity.tf"
 
 step "docker compose config"
 for profile in "" https collector; do

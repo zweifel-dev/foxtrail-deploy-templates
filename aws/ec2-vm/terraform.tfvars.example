@@ -1,0 +1,18 @@
+# Copy to terraform.tfvars (git ignores it) and fill in. No secrets go here:
+# Terraform generates the database password, and you put the license key and
+# the GitHub App key into Secrets Manager after apply (output put_secrets).
+
+region = "us-east-1"
+size   = "small"
+name   = "acme-foxtrail"
+
+public_url          = "https://foxtrail.acme.example.com"
+github_app_id       = "123456"
+initial_admin_email = "platform-admin@acme.example.com"
+
+# Optional. Default: on_vm for small, managed (Amazon RDS) for medium.
+# database = "managed"
+
+# Optional. Who may reach Foxtrail on 80 and 443. Keep 0.0.0.0/0 with the
+# default Let's Encrypt certificate, and to receive GitHub webhooks.
+# allowed_cidrs = ["0.0.0.0/0"]

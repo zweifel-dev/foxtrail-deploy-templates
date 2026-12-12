@@ -48,4 +48,4 @@ Use a load balancer or reverse proxy that ends TLS for your host name and forwar
 
 `https://<your host>/healthz` answers 200. Open your address and sign in as the initial administrator. If it doesn't work, see [Troubleshooting](troubleshooting.md).
 
-Next, in Foxtrail: [connect GitHub, Jira and your other tools](https://foxtrail.tech/docs/administration/integrations), [give people access](https://foxtrail.tech/docs/administration/users-and-roles), and have each engineer [set up their AI tool](https://foxtrail.tech/docs/get-started/connect-claude-code). Read [Upgrades, health checks and backups](operations.md) before your first upgrade.
+Next, in Foxtrail: [connect GitHub, Jira and your other tools](https://docs.foxtrail.tech/administration/integrations), [give people access](https://docs.foxtrail.tech/administration/users-and-roles), and have each engineer [set up their AI tool](https://docs.foxtrail.tech/get-started/connect-claude-code). Read [Upgrades, health checks and backups](operations.md) before your first upgrade.

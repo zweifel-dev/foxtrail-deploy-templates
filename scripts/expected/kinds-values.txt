@@ -1,3 +1,4 @@
+ConfigMap/foxtrail-database-init
 Deployment/foxtrail
 Deployment/foxtrail-devlake
 Ingress/foxtrail

@@ -4,7 +4,8 @@
 #     image_tag default and the Compose file's FOXTRAIL_VERSION default (and
 #     .env.example) are the same
 #   - DevLake, Collector, PostgreSQL and Caddy images: tools.versions, the
-#     chart's values.yaml, the ECS module and compose.yaml name the same tags
+#     chart's values.yaml, the ECS module (modules/aws-ecs) and compose.yaml
+#     name the same tags
 #   - charts/foxtrail/files/collector/ is an exact copy of collector/, and
 #     charts/foxtrail/files/database/create.sql of database/create.sql
 
@@ -34,7 +35,7 @@ tf_default() {
   awk -v name="$1" '
     $0 ~ "^variable \"" name "\"" { inside = 1 }
     inside && /^ *default *= *"/ { sub(/^ *default *= *"/, ""); sub(/".*$/, ""); print; exit }
-  ' terraform/ecs/variables.tf
+  ' modules/aws-ecs/variables.tf
 }
 
 # A top-level image block's repository:tag in the chart's values.yaml.
@@ -70,7 +71,8 @@ same "DevLake image (tools.versions, values.yaml, ECS, compose.yaml)" \
 same "Collector image (tools.versions, values.yaml, ECS, compose.yaml)" \
   "$(tool_version OTELCOL)" "$(values_image collector)" "$(tf_default collector_image)" "$(compose_image otel/opentelemetry-collector-contrib)"
 
-same "PostgreSQL image (tools.versions, compose.yaml)" "$(tool_version POSTGRES)" "$(compose_image postgres)"
+same "PostgreSQL image (tools.versions, compose.yaml, ECS database_init_image)" \
+  "$(tool_version POSTGRES)" "$(compose_image postgres)" "$(tf_default database_init_image)"
 same "Caddy image (tools.versions, compose.yaml)" "$(tool_version CADDY)" "$(compose_image caddy)"
 
 if diff -r collector charts/foxtrail/files/collector >/dev/null; then

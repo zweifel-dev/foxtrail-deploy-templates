@@ -8,8 +8,10 @@ Ready-made templates to run [Foxtrail](https://foxtrail.tech) yourself. Pick whe
 | --- | --- | --- | --- |
 | Any Kubernetes cluster | [generic/kubernetes](generic/kubernetes/) | The Helm chart, its Secrets, optionally PostgreSQL in the cluster | small, medium, large |
 | One Linux machine, anywhere | [generic/docker-vm](generic/docker-vm/) | Docker, Foxtrail, Caddy with a certificate, nightly database dumps | small, medium |
-| Amazon EKS | [examples/eks](examples/eks/) | Helm values for the AWS Load Balancer Controller | small, medium, large |
-| Amazon ECS on Fargate | [terraform/ecs](terraform/ecs/) | ECS service, load balancer, EFS | small (set CPU and memory for more) |
+| Amazon EKS | [aws/eks](aws/eks/) | RDS for PostgreSQL 16 and an ACM certificate (Terraform), Helm values for the AWS Load Balancer Controller | small, medium, large |
+| Amazon ECS on Fargate | [aws/ecs-fargate](aws/ecs-fargate/) | Network (optional), ECS on Fargate, load balancer with an ACM certificate, EFS, RDS for PostgreSQL 16, generated secrets | small, medium, large |
+| Amazon ECS on EC2 instances | [aws/ecs-ec2](aws/ecs-ec2/) | The same, with the tasks on an Auto Scaling group of ECS-optimized instances | small, medium, large |
+| One VM on Amazon EC2 | [aws/ec2-vm](aws/ec2-vm/) | An Ubuntu VM with Docker, a data disk with daily snapshots, an Elastic IP, Session Manager instead of SSH, optionally RDS for PostgreSQL 16 | small, medium |
 | Just trying it on a laptop | [Try Foxtrail on one machine](docs/compose-trial.md) | The Compose trial | |
 | Not running it yourself | Hosted Foxtrail | Email support@foxtrail.tech | |
 
@@ -43,7 +45,7 @@ Details are in [Prerequisites](docs/prerequisites.md).
 | [Troubleshooting](docs/troubleshooting.md) | Common errors and their fixes. |
 | [Getting a license key](docs/license-key.md) | The trial, plans and the daily check-in. |
 
-For using Foxtrail once it runs, see [foxtrail.tech/docs](https://foxtrail.tech/docs/) or `<your Foxtrail address>/docs`. These templates install one Foxtrail organization.
+For using Foxtrail once it runs, see [docs.foxtrail.tech](https://docs.foxtrail.tech/) or `<your Foxtrail address>/docs`. These templates install one Foxtrail organization.
 
 ## Versions and support
 

@@ -1,0 +1,45 @@
+# Foxtrail on Amazon EKS: the values you fill in. Everything else has a
+# working default in charts/foxtrail/values.yaml. With this folder's
+# Terraform, run from this folder (terraform output next_steps prints it):
+#
+#   helm install foxtrail ../../charts/foxtrail -n foxtrail -f values.yaml
+#
+# Create the Secrets first with generic/kubernetes/setup.sh (README.md,
+# step 3), or by hand (secrets.md; then set databaseInit.enabled: false).
+
+# small (5 to 50 seats), medium (50 to 250) or large (250 to 1,000). Use the
+# same size as in terraform.tfvars. SIZES.md has what each one asks of the
+# cluster.
+size: small
+
+# Your address for Foxtrail. Needs a DNS record pointing at the load balancer.
+publicUrl: https://foxtrail.acme.example.com
+
+github:
+  # Your GitHub App's id (the App's settings page, "App ID").
+  appId: "123456"
+
+initialAdmin:
+  # The first administrator. setup.sh prints their one-time password.
+  email: platform-admin@acme.example.com
+
+ingress:
+  enabled: true
+  # The AWS Load Balancer Controller's settings: IP targets, HTTP 80 and
+  # HTTPS 443, health check GET /healthz.
+  preset: aws-alb
+  # internal: reachable only inside your network. GitHub webhooks then do
+  # not arrive and repositories refresh on the schedule. Use internet-facing
+  # to receive them.
+  scheme: internal
+  # The ACM certificate for publicUrl's host: terraform output certificate_arn.
+  certificateArn: arn:aws:acm:us-east-1:111122223333:certificate/1a2b3c4d-aaaa-bbbb-cccc-0a1b2c3d4e5f
+
+# Creates the database and its roles at each start, from the administrator
+# setup.sh --database-host stored. false if you made the roles yourself.
+databaseInit:
+  enabled: true
+
+persistence:
+  # See storageclass-gp3.yaml if your cluster has no gp3 StorageClass.
+  storageClass: gp3
