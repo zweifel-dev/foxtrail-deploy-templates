@@ -86,7 +86,7 @@ Open your address and sign in as the initial administrator. Their one-time passw
 az keyvault secret show --vault-name <vault> --name foxtrail-initial-admin-password --query value -o tsv
 ```
 
-Then, in Foxtrail: [connect GitHub, Jira and your other tools](https://foxtrail.tech/docs/administration/integrations) and [give people access](https://foxtrail.tech/docs/administration/users-and-roles).
+Then, in Foxtrail: [connect GitHub, Jira and your other tools](https://docs.foxtrail.tech/administration/integrations) and [give people access](https://docs.foxtrail.tech/administration/users-and-roles).
 
 ## Things to know
 

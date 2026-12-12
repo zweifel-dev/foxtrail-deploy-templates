@@ -70,7 +70,7 @@ resource "azurerm_subnet" "database" {
 }
 
 module "database" {
-  source = "../modules/postgres"
+  source = "../../modules/azure-postgres"
 
   name                = "${var.name}-pg-${local.suffix}"
   resource_group_name = local.resource_group

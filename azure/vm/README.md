@@ -61,7 +61,7 @@ Watch the install, without SSH:
 eval "$(terraform output -raw progress)"
 ```
 
-The first start migrates the database, which can take up to 15 minutes. Then open your address and sign in as the initial administrator. Their one-time password: `eval "$(terraform output -raw initial_admin_password)"`. Then, in Foxtrail: [connect GitHub, Jira and your other tools](https://foxtrail.tech/docs/administration/integrations) and [give people access](https://foxtrail.tech/docs/administration/users-and-roles).
+The first start migrates the database, which can take up to 15 minutes. Then open your address and sign in as the initial administrator. Their one-time password: `eval "$(terraform output -raw initial_admin_password)"`. Then, in Foxtrail: [connect GitHub, Jira and your other tools](https://docs.foxtrail.tech/administration/integrations) and [give people access](https://docs.foxtrail.tech/administration/users-and-roles).
 
 ## Get on the VM
 

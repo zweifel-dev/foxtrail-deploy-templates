@@ -81,7 +81,7 @@ With `databaseInit.enabled: true`, Foxtrail creates its database and roles befor
 kubectl get ingress -n foxtrail foxtrail
 ```
 
-Add an A record for your host at that address. When `kubectl rollout status -n foxtrail deploy/foxtrail --timeout=15m` finishes, open your address and sign in as the initial administrator with the password `setup.sh` printed. Then, in Foxtrail: [connect GitHub, Jira and your other tools](https://foxtrail.tech/docs/administration/integrations) and [give people access](https://foxtrail.tech/docs/administration/users-and-roles).
+Add an A record for your host at that address. When `kubectl rollout status -n foxtrail deploy/foxtrail --timeout=15m` finishes, open your address and sign in as the initial administrator with the password `setup.sh` printed. Then, in Foxtrail: [connect GitHub, Jira and your other tools](https://docs.foxtrail.tech/administration/integrations) and [give people access](https://docs.foxtrail.tech/administration/users-and-roles).
 
 ## Change size later
 

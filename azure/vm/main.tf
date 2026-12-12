@@ -99,7 +99,7 @@ locals {
 
 module "database" {
   count  = local.managed_database ? 1 : 0
-  source = "../modules/postgres"
+  source = "../../modules/azure-postgres"
 
   name                = "${var.name}-pg-${local.suffix}"
   resource_group_name = local.resource_group
