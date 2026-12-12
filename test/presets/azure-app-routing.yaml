@@ -1,0 +1,11 @@
+# Render test: AKS application routing with a Key Vault certificate.
+publicUrl: https://foxtrail.acme.example.com
+github:
+  appId: "123456"
+initialAdmin:
+  email: platform-admin@acme.example.com
+size: large
+ingress:
+  preset: azure-app-routing
+  azure:
+    keyVaultCertificateUri: https://acme-foxtrail.vault.azure.net/certificates/foxtrail

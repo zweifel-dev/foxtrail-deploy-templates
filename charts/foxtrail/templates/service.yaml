@@ -4,6 +4,12 @@ metadata:
   name: {{ include "foxtrail.fullname" . }}
   labels:
     {{- include "foxtrail.labels" . | nindent 4 }}
+  {{- if and .Values.ingress.enabled (eq (include "foxtrail.ingressPreset" .) "gke") }}
+  annotations:
+    # Container-native load balancing: GKE's load balancer sends straight to
+    # the pod, so the Service can stay ClusterIP.
+    cloud.google.com/neg: '{"ingress": true}'
+  {{- end }}
 spec:
   type: ClusterIP
   selector:

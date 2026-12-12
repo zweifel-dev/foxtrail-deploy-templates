@@ -1,0 +1,11 @@
+# Render test: GKE, internal load balancer with a TLS Secret.
+publicUrl: https://foxtrail.acme.example.com
+github:
+  appId: "123456"
+initialAdmin:
+  email: platform-admin@acme.example.com
+size: medium
+ingress:
+  preset: gke
+  scheme: internal
+  tlsSecretName: foxtrail-tls

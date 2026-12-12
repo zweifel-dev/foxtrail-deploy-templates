@@ -1,0 +1,32 @@
+# Foxtrail on any Kubernetes: the values you fill in. Everything else has a
+# working default in charts/foxtrail/values.yaml.
+#
+#   helm install foxtrail ../../charts/foxtrail -n foxtrail -f values.yaml
+
+# small (5 to 50 seats), medium (50 to 250) or large (250 to 1,000).
+# SIZES.md has what each one asks of the cluster.
+size: small
+
+# The address people and MCP clients use.
+publicUrl: https://foxtrail.acme.example.com
+
+github:
+  # Your GitHub App's id.
+  appId: "123456"
+
+initialAdmin:
+  # The first administrator. setup.sh prints their one-time password.
+  email: platform-admin@acme.example.com
+
+ingress:
+  # Your ingress class, such as nginx or traefik. Empty: the cluster's default.
+  className: nginx
+  # With cert-manager, it makes the Secret named in tlsSecretName. Remove
+  # this line if TLS ends in front of the ingress or you made the Secret.
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt
+  tlsSecretName: foxtrail-tls
+
+persistence:
+  # A ReadWriteOnce StorageClass for /data. Empty: the cluster's default.
+  storageClass: ""

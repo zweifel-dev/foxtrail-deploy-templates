@@ -93,7 +93,7 @@ spec:
             timeoutSeconds: 5
             failureThreshold: 3
           resources:
-            {{- toYaml .Values.devlake.resources | nindent 12 }}
+            {{- include "foxtrail.resources" (dict "ctx" . "part" "devlake" "override" .Values.devlake.resources) | nindent 12 }}
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
