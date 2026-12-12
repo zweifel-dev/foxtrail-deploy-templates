@@ -1,0 +1,17 @@
+# Copy to terraform.tfvars (git ignores it) and fill in. No secrets go here:
+# Terraform generates the database password, and the license key and GitHub
+# App key go straight from your files into the cluster (setup.sh).
+
+region = "us-east-1"
+size   = "small"
+name   = "acme-foxtrail"
+
+# Your EKS cluster: Terraform reads its VPC, subnets and security group.
+cluster_name = "acme-prod"
+
+public_url = "https://foxtrail.acme.example.com"
+
+# Optional. A Route 53 zone for the host: Terraform then validates the
+# certificate itself. Or certificate_arn, to use a certificate you have.
+# route53_zone_id = "Z0123456789ABCDEFGHIJ"
+# certificate_arn = "arn:aws:acm:us-east-1:111122223333:certificate/1a2b3c4d-aaaa-bbbb-cccc-0a1b2c3d4e5f"

@@ -1,10 +1,12 @@
-# Example values for Amazon EKS: password sign-in, an internal Application
-# Load Balancer, a gp3 volume. Copy this file, change the values marked
-# below, and install with:
+# Example values for Amazon EKS: Microsoft sign-in (Entra ID single sign-on,
+# a Foxtrail Enterprise feature), an internal Application
+# Load Balancer, a gp3 volume, for Secrets and database roles you made
+# yourself. Copy this file, change the values marked below, and install from
+# the repository's root with:
 #
 #   helm install foxtrail ./charts/foxtrail -n foxtrail -f my-values.yaml
 #
-# Create the Secrets first: see examples/eks/secrets.md.
+# Create the Secrets first: see secrets.md in this folder.
 
 # Your address for Foxtrail. Needs a DNS record pointing at the load balancer
 # and a certificate in ACM that covers it.
@@ -12,7 +14,7 @@ publicUrl: https://foxtrail.acme.example.com
 
 # Secret "foxtrail" holds FOXTRAIL_DATABASE_URL, FOXTRAIL_SESSION_SECRET,
 # FOXTRAIL_LICENSE_KEY, FOXTRAIL_GITHUB_APP_PRIVATE_KEY and
-# FOXTRAIL_INITIAL_ADMIN_PASSWORD.
+# FOXTRAIL_OIDC_CLIENT_SECRET.
 secrets:
   name: foxtrail
 
@@ -20,11 +22,17 @@ github:
   # Your GitHub App's id (the App's settings page, "App ID").
   appId: "123456"
 
+# The first administrator signs in with Microsoft under this address.
 initialAdmin:
   email: platform-admin@acme.example.com
 
 auth:
-  mode: password
+  mode: microsoft
+  oidc:
+    # Your Entra tenant's issuer and the app registration's client id. In the
+    # registration, add the redirect URI https://foxtrail.acme.example.com/auth/callback
+    issuer: https://login.microsoftonline.com/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee/v2.0
+    clientId: ffffffff-1111-2222-3333-aaaabbbbcccc
 
 ingress:
   enabled: true

@@ -1,6 +1,6 @@
-# Secrets for the EKS examples
+# Secrets on EKS, by hand
 
-The chart never holds a secret value. It reads three Kubernetes Secrets that you create before `helm install`. Each key is named exactly as the setting it holds, so `FOXTRAIL_DATABASE_URL` is both the key and the environment variable.
+The chart never holds a secret value. It reads three Kubernetes Secrets that you create before `helm install`. The [template's path](README.md) makes the first two with `generic/kubernetes/setup.sh`; this page is for making them yourself, for example with `values-microsoft-sign-in.yaml` or `values-collector.yaml`, or from AWS Secrets Manager. Each key is named exactly as the setting it holds, so `FOXTRAIL_DATABASE_URL` is both the key and the environment variable.
 
 The commands below create them with `kubectl`. If you keep secrets in AWS Secrets Manager, see [From AWS Secrets Manager](#from-aws-secrets-manager) at the end.
 

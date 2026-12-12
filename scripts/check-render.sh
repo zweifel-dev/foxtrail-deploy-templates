@@ -107,7 +107,7 @@ check_strategy() {
     | .args as $a | $a | to_entries | .[] | select(.value == "-listen") | $a[.key + 1]' "$file")"
 }
 
-for values in examples/eks/values*.yaml; do
+for values in aws/eks/values*.yaml; do
   name="$(basename "$values" .yaml)"
   rendered="$out/$name.yaml"
   step "render assertions: $values"
@@ -123,7 +123,7 @@ done
 
 step "render assertions: every optional value set"
 rendered="$out/optional-set.yaml"
-run_tool HELM4 template foxtrail charts/foxtrail -f examples/eks/values.yaml \
+run_tool HELM4 template foxtrail charts/foxtrail -f aws/eks/values.yaml \
   --set model.baseUrl=https://models.example.com --set model.id=example-model \
   --set alternateHost=foxtrail.acme-cdn.example.com \
   --set delivery.collectCron='0 */3 * * *' --set delivery.syncMinutes=30 \
@@ -138,7 +138,7 @@ for config in foxtrail datadog newrelic; do
     *) file="collector/foxtrail-$config.yaml" ;;
   esac
   rendered="$out/collector-$config.yaml"
-  run_tool HELM4 template foxtrail charts/foxtrail -f examples/eks/values-collector.yaml \
+  run_tool HELM4 template foxtrail charts/foxtrail -f aws/eks/values-collector.yaml \
     --set collector.config="$config" >"$rendered"
   # yq prints the string with one newline added; head drops it.
   check_equal "ConfigMap for $config equals $file" "$(sha256sum <"$file" | cut -d' ' -f1)" \
@@ -194,6 +194,10 @@ for values in test/presets/*.yaml generic/kubernetes/values.yaml; do
   esac
   check_equal "ingress: $values" "$want" "$(ingress_line "$rendered")"
 done
+# aws/eks/values.yaml, rendered by the first loop above: preset aws-alb.
+check_equal "ingress: aws/eks/values.yaml (preset aws-alb)" \
+  "class=alb annotation-class=- tls=- cert=arn:aws:acm:us-east-1:111122223333:certificate/1a2b3c4d-aaaa-bbbb-cccc-0a1b2c3d4e5f" \
+  "$(ingress_line "$out/values.yaml")"
 check_equal "gke-external: ManagedCertificate and FrontendConfig, NEG on the Service" \
   "FrontendConfig/foxtrail ManagedCertificate/foxtrail Service/foxtrail:{\"ingress\": true}" \
   "$(run_tool YQ -N 'select(.kind == "ManagedCertificate" or .kind == "FrontendConfig" or (.kind == "Service" and .metadata.name == "foxtrail"))

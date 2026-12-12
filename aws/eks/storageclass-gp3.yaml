@@ -2,7 +2,7 @@
 # Auto Mode clusters have no default one). Needs the Amazon EBS CSI driver
 # add-on. On EKS Auto Mode, use provisioner ebs.csi.eks.amazonaws.com instead.
 #
-#   kubectl apply -f examples/eks/storageclass-gp3.yaml
+#   kubectl apply -f aws/eks/storageclass-gp3.yaml
 apiVersion: storage.k8s.io/v1
 kind: StorageClass
 metadata:

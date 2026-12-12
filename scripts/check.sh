@@ -8,7 +8,7 @@
 #   2. version agreement                   scripts/check-versions.sh
 #   3. shellcheck                          scripts/*.sh compose/*.sh generic/*/*.sh
 #   4. helm lint --strict and helm template | kubeconform -strict
-#      (Helm 3 and 4, every examples/eks/values*.yaml, generic/kubernetes/
+#      (Helm 3 and 4, every aws/eks/values*.yaml, generic/kubernetes/
 #      values.yaml and test/presets/*.yaml, each schema version), and
 #      kubeconform on generic/kubernetes/postgres.yaml
 #   5. values schema: publicUrl rules
@@ -36,7 +36,7 @@ read -r -a schema_versions <<<"$(tool_version K8S_SCHEMA_VERSIONS)"
 # GKE's own kinds have no schema in kubeconform's catalog.
 skip_kinds=ManagedCertificate,FrontendConfig
 for helm in HELM3 HELM4; do
-  for values in examples/eks/values*.yaml generic/kubernetes/values.yaml test/presets/*.yaml; do
+  for values in aws/eks/values*.yaml generic/kubernetes/values.yaml test/presets/*.yaml; do
     step "$helm: lint and kubeconform: $values"
     run_tool "$helm" lint --strict charts/foxtrail -f "$values"
     for version in "${schema_versions[@]}"; do
@@ -47,9 +47,9 @@ for helm in HELM3 HELM4; do
   done
 done
 for version in "${schema_versions[@]}"; do
-  step "kubeconform: examples/eks/storageclass-gp3.yaml generic/kubernetes/postgres.yaml ($version)"
+  step "kubeconform: aws/eks/storageclass-gp3.yaml generic/kubernetes/postgres.yaml ($version)"
   run_tool KUBECONFORM -strict -summary -cache .tmp/kubeconform-cache \
-    -kubernetes-version "$version" examples/eks/storageclass-gp3.yaml generic/kubernetes/postgres.yaml
+    -kubernetes-version "$version" aws/eks/storageclass-gp3.yaml generic/kubernetes/postgres.yaml
 done
 
 step "values schema: publicUrl"
