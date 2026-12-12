@@ -35,4 +35,6 @@ Needs an AWS account. Uses Terraform 1.9 or later and the AWS provider 6.
 
 `secret_env_names` lists the keys your secret holds. ECS refuses to start a task whose secret lacks a key it names, so when you add an optional key (such as `FOXTRAIL_GITHUB_WEBHOOK_SECRET`) to the secret, add it to the list as well.
 
-Next: [send agent telemetry](agent-telemetry.md) if you want it, and read [Upgrades, health checks and backups](operations.md) before your first upgrade. Every setting is in the [Configuration reference](configuration.md); problems are in [Troubleshooting](troubleshooting.md).
+Next, in Foxtrail: [connect GitHub, Jira and your other tools](https://foxtrail.tech/docs/administration/integrations), [give people access](https://foxtrail.tech/docs/administration/users-and-roles), and have each engineer [set up their AI tool](https://foxtrail.tech/docs/get-started/connect-claude-code).
+
+Then [send agent telemetry](agent-telemetry.md) if you want it, and read [Upgrades, health checks and backups](operations.md) before your first upgrade. Every setting is in the [Configuration reference](configuration.md); problems are in [Troubleshooting](troubleshooting.md).
