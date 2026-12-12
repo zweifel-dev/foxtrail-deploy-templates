@@ -12,8 +12,12 @@ Ready-made templates to run [Foxtrail](https://foxtrail.tech) yourself. Pick whe
 | Amazon ECS on Fargate | [aws/ecs-fargate](aws/ecs-fargate/) | Network (optional), ECS on Fargate, load balancer with an ACM certificate, EFS, RDS for PostgreSQL 16, generated secrets | small, medium, large |
 | Amazon ECS on EC2 instances | [aws/ecs-ec2](aws/ecs-ec2/) | The same, with the tasks on an Auto Scaling group of ECS-optimized instances | small, medium, large |
 | One VM on Amazon EC2 | [aws/ec2-vm](aws/ec2-vm/) | An Ubuntu VM with Docker, a data disk with daily snapshots, an Elastic IP, Session Manager instead of SSH, optionally RDS for PostgreSQL 16 | small, medium |
+| Google Kubernetes Engine (Autopilot or Standard) | [gcp/gke](gcp/gke/) | Cloud SQL for PostgreSQL 16, a static IP, Secret Manager secrets, Helm values with a Google-managed certificate | small, medium, large |
+| One Compute Engine VM | [gcp/compute-engine-vm](gcp/compute-engine-vm/) | An Ubuntu VM with Docker, a data disk with daily snapshots, a static IP, Secret Manager secrets, optionally Cloud SQL | small, medium |
 | Just trying it on a laptop | [Try Foxtrail on one machine](docs/compose-trial.md) | The Compose trial | |
 | Not running it yourself | Hosted Foxtrail | Email support@foxtrail.tech | |
+
+Google Cloud Run has no template: [why](gcp/cloud-run.md).
 
 [SIZES.md](SIZES.md) says which size fits your team: `small` up to 50 seats, `medium` up to 250, `large` up to 1,000. Every template starts from the same parts ([What runs](docs/architecture.md)): Foxtrail with its code search, Apache DevLake beside it, and PostgreSQL 16.
 

@@ -1,0 +1,16 @@
+# Copy to terraform.tfvars and fill in. Every other input is in variables.tf.
+
+project_id = "acme-prod"
+region     = "us-central1"
+
+# small (5 to 50 seats) or medium (50 to 250). The database runs on the VM for
+# small and in Cloud SQL for medium; set database = "on_vm" or "managed" to
+# choose yourself.
+size = "small"
+
+# The address people use. Its DNS record points at the public_ip output.
+public_url = "https://foxtrail.acme.example.com"
+
+# Your GitHub App's id, and the first administrator.
+github_app_id       = "123456"
+initial_admin_email = "platform-admin@acme.example.com"

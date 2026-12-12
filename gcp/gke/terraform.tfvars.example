@@ -1,0 +1,13 @@
+# Copy to terraform.tfvars and fill in. Every other input is in variables.tf.
+
+project_id = "acme-prod"
+region     = "us-central1"
+
+# small (5 to 50 seats), medium (50 to 250) or large (250 to 1,000).
+size = "small"
+
+# Your GKE cluster's VPC network.
+network = "projects/acme-prod/global/networks/default"
+
+# true when the network has no private services access yet (see README).
+create_private_service_access = false

@@ -1,0 +1,60 @@
+#!/bin/bash
+# Compute Engine startup script, written by Terraform (gcp/compute-engine-vm).
+# Runs as root at every boot. It mounts the data disk at /var/lib/docker
+# (formatting it the first time, before Docker is installed, so every Docker
+# volume lives on it), then writes and starts foxtrail-bootstrap.service,
+# which waits for the two secrets and runs install.sh.
+#
+# Its log: sudo journalctl -u google-startup-scripts
+set -euo pipefail
+
+# The data disk.
+disk=/dev/disk/by-id/google-foxtrail-data
+for _ in $(seq 1 60); do
+  [ -e "$disk" ] && break
+  sleep 2
+done
+[ -e "$disk" ] || { echo "foxtrail: data disk $disk not found" >&2; exit 1; }
+if ! blkid "$disk" >/dev/null 2>&1; then
+  mkfs.ext4 -m 0 -E lazy_itable_init=0,lazy_journal_init=0,discard -L foxtrail-data "$disk"
+fi
+uuid="$(blkid -s UUID -o value "$disk")"
+mkdir -p /var/lib/docker
+grep -q "UUID=$uuid " /etc/fstab || echo "UUID=$uuid /var/lib/docker ext4 discard,defaults,nofail 0 2" >>/etc/fstab
+mountpoint -q /var/lib/docker || mount /var/lib/docker
+# Picks up a disk made larger in Terraform.
+resize2fs "$disk" >/dev/null 2>&1 || true
+
+# The settings the bootstrap script reads.
+install -d -m 0700 /etc/foxtrail
+cat >/etc/foxtrail/bootstrap.env <<'CONF'
+%{ for k, v in config ~}
+${k}='${replace(v, "'", "'\\''")}'
+%{ endfor ~}
+CONF
+chmod 600 /etc/foxtrail/bootstrap.env
+
+cat >/usr/local/sbin/foxtrail-bootstrap <<'SCRIPT'
+${bootstrap}
+SCRIPT
+chmod 755 /usr/local/sbin/foxtrail-bootstrap
+
+cat >/etc/systemd/system/foxtrail-bootstrap.service <<'UNIT'
+[Unit]
+Description=Install Foxtrail once its secrets are in Secret Manager
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/foxtrail-bootstrap
+TimeoutStartSec=infinity
+Restart=on-failure
+RestartSec=60
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+systemctl daemon-reload
+systemctl enable foxtrail-bootstrap.service
+systemctl start --no-block foxtrail-bootstrap.service
