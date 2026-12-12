@@ -62,13 +62,22 @@ trap cleanup EXIT
 step "create the kind cluster ($(tool_version KIND_NODE))"
 "$kind" delete cluster --name "$cluster" >/dev/null 2>&1 || true
 "$kind" create cluster --name "$cluster" --image "$(tool_version KIND_NODE)" --wait 180s --kubeconfig "$KUBECONFIG"
+# kind load docker-image imports every platform of a multi-platform image,
+# which fails ("content digest ... not found") with Docker Desktop's
+# containerd image store, where a pull keeps only the local platform. Save
+# the amd64 image to an archive and load that instead.
+load_image() {
+  docker save --platform linux/amd64 -o "$work/image.tar" "$1"
+  "$kind" load image-archive "$work/image.tar" --name "$cluster"
+  rm -f "$work/image.tar"
+}
 for pinned in "$image" "$(tool_version POSTGRES)" "$(tool_version DEVLAKE)"; do
   docker image inspect "$pinned" >/dev/null 2>&1 || docker pull "$pinned"
-  "$kind" load docker-image "$pinned" --name "$cluster"
+  load_image "$pinned"
 done
 if [[ "$image" != "foxtrail:smoke" ]]; then
   docker tag "$image" foxtrail:smoke
-  "$kind" load docker-image foxtrail:smoke --name "$cluster"
+  load_image foxtrail:smoke
 fi
 
 step "test database and Secrets"
@@ -143,7 +152,7 @@ pvc_before="$(kubectl get pvc foxtrail -o jsonpath='{.metadata.uid}')"
 
 step "helm upgrade with a changed pod annotation"
 helm upgrade foxtrail charts/foxtrail -n "$namespace" -f test/kind/values.yaml \
-  --set probes.livenessPath="$liveness" --set podAnnotations.smoke="$(date +%s)" --wait --timeout 15m
+  --set probes.livenessPath="$liveness" --set-string podAnnotations.smoke="$(date +%s)" --wait --timeout 15m
 pod_after="$(kubectl get pods -l app.kubernetes.io/component=foxtrail --field-selector=status.phase=Running -o jsonpath='{.items[0].metadata.name}')"
 pvc_after="$(kubectl get pvc foxtrail -o jsonpath='{.metadata.uid}')"
 [[ "$pod_after" != "$pod_before" ]] || fail "the pod was not replaced"
