@@ -1,0 +1,12 @@
+{{- if .Values.databaseInit.enabled }}
+# database/create.sql, for the database-init container.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "foxtrail.fullname" . }}-database-init
+  labels:
+    {{- include "foxtrail.labels" . | nindent 4 }}
+data:
+  create.sql: |-
+    {{- .Files.Get "files/database/create.sql" | nindent 4 }}
+{{- end }}

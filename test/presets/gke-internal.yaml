@@ -1,4 +1,4 @@
-# Render test: GKE, internal load balancer with a TLS Secret.
+# Render test: GKE, internal load balancer with a TLS Secret; database-init on.
 publicUrl: https://foxtrail.acme.example.com
 github:
   appId: "123456"
@@ -9,3 +9,5 @@ ingress:
   preset: gke
   scheme: internal
   tlsSecretName: foxtrail-tls
+databaseInit:
+  enabled: true

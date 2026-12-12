@@ -5,7 +5,8 @@
 #     .env.example) are the same
 #   - DevLake, Collector, PostgreSQL and Caddy images: tools.versions, the
 #     chart's values.yaml, the ECS module and compose.yaml name the same tags
-#   - charts/foxtrail/files/collector/ is an exact copy of collector/
+#   - charts/foxtrail/files/collector/ is an exact copy of collector/, and
+#     charts/foxtrail/files/database/create.sql of database/create.sql
 
 # shellcheck source=scripts/lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
@@ -77,6 +78,13 @@ if diff -r collector charts/foxtrail/files/collector >/dev/null; then
 else
   echo "  FAIL: charts/foxtrail/files/collector/ differs from collector/ (copy the files again)"
   diff -r collector charts/foxtrail/files/collector | sed 's/^/    /' | head -n 20 || true
+  failures=$((failures + 1))
+fi
+
+if cmp -s database/create.sql charts/foxtrail/files/database/create.sql; then
+  echo "  ok: charts/foxtrail/files/database/create.sql equals database/create.sql"
+else
+  echo "  FAIL: charts/foxtrail/files/database/create.sql differs from database/create.sql (copy it again)"
   failures=$((failures + 1))
 fi
 

@@ -35,7 +35,7 @@ sudo /opt/foxtrail/generic/docker-vm/install.sh \
   --admin-email platform-admin@acme.example.com
 ```
 
-With a managed database, add `--database-url` and `--devlake-database-url` (see `--help`). The first start migrates the database, which can take up to 15 minutes.
+With a managed PostgreSQL 16, add `--database-host <host> --database-admin-user <admin>` and put the administrator's password in `DATABASE_ADMIN_PASSWORD` (for example `sudo DATABASE_ADMIN_PASSWORD=... /opt/foxtrail/...`): the installer creates the database and roles there itself. The first start migrates the database, which can take up to 15 minutes.
 
 ## 4. Sign in
 

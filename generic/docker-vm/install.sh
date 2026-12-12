@@ -16,9 +16,13 @@
 #   --tls acme|internal      acme (default): Let's Encrypt, needs ports 80 and 443
 #                            open to the internet. internal: Caddy's own CA, for
 #                            a private name
-#   --database-url URL       use a managed PostgreSQL 16 instead of the local one:
-#   --devlake-database-url URL   the foxtrail and foxtrail_devlake roles' URLs
-#                            (database/create.sql makes them)
+#   --database-host HOST     use a managed PostgreSQL 16 instead of the local one:
+#   --database-admin-user NAME   its administrator, with the password in
+#                            DATABASE_ADMIN_PASSWORD. install.sh runs
+#                            database/create.sql there with two generated
+#                            role passwords. Or, with the roles already made:
+#   --database-url URL       the foxtrail and foxtrail_devlake roles' URLs
+#   --devlake-database-url URL
 #   --version TAG            the Foxtrail image tag (default: this release's)
 #   --no-start               write the settings, start nothing
 #
@@ -43,6 +47,8 @@ admin_email=""
 tls=acme
 database_url=""
 devlake_database_url=""
+database_host=""
+database_admin_user=""
 version=""
 start=1
 
@@ -57,11 +63,13 @@ while [[ $# -gt 0 ]]; do
     --github-app-id) github_app_id="$2"; shift 2 ;;
     --admin-email) admin_email="$2"; shift 2 ;;
     --tls) tls="$2"; shift 2 ;;
+    --database-host) database_host="$2"; shift 2 ;;
+    --database-admin-user) database_admin_user="$2"; shift 2 ;;
     --database-url) database_url="$2"; shift 2 ;;
     --devlake-database-url) devlake_database_url="$2"; shift 2 ;;
     --version) version="$2"; shift 2 ;;
     --no-start) start=0; shift ;;
-    -h | --help) sed -n '2,31p' "$0"; exit 0 ;;
+    -h | --help) sed -n '2,35p' "$0"; exit 0 ;;
     *) die "unknown option $1 (see --help)" ;;
   esac
 done
@@ -71,6 +79,11 @@ done
 [[ "$tls" == acme || "$tls" == internal ]] || die "--tls is acme or internal"
 if [[ -n "$database_url$devlake_database_url" && ( -z "$database_url" || -z "$devlake_database_url" ) ]]; then
   die "give both --database-url and --devlake-database-url"
+fi
+if [[ -n "$database_host" ]]; then
+  [[ -z "$database_url" ]] || die "use either --database-host or the two database URLs"
+  [[ -n "$database_admin_user" ]] || die "--database-host needs --database-admin-user"
+  [[ -n "${DATABASE_ADMIN_PASSWORD:-}" ]] || die "--database-host needs DATABASE_ADMIN_PASSWORD in the environment"
 fi
 
 # Settings already in .env win over nothing, and lose to options given now.
@@ -152,6 +165,20 @@ env_generate DEVLAKE_DB_PASSWORD hex
 env_generate FOXTRAIL_SESSION_SECRET session_secret
 env_generate DEVLAKE_ENCRYPTION_SECRET devlake_secret
 env_generate FOXTRAIL_INITIAL_ADMIN_PASSWORD admin_password
+
+if [[ -n "$database_host" ]]; then
+  # Creates (or updates) the database, the two roles and DevLake's schema on
+  # the managed server, with the role passwords generated above.
+  echo "Creating the database and roles on $database_host."
+  docker run --rm -v "$repo/database/create.sql:/create.sql:ro" \
+    -e PGHOST="$database_host" -e PGUSER="$database_admin_user" -e PGPASSWORD="$DATABASE_ADMIN_PASSWORD" \
+    -e PGDATABASE=postgres -e PGSSLMODE=require \
+    "$(grep -E '^ +image: postgres:' "$compose_dir/compose.yaml" | head -n 1 | awk '{print $2}')" \
+    psql -q -v foxtrail_password="$(env_get FOXTRAIL_DB_PASSWORD)" \
+      -v devlake_password="$(env_get DEVLAKE_DB_PASSWORD)" -f /create.sql
+  database_url="postgresql://foxtrail:$(env_get FOXTRAIL_DB_PASSWORD)@${database_host}:5432/foxtrail?sslmode=require"
+  devlake_database_url="postgres://foxtrail_devlake:$(env_get DEVLAKE_DB_PASSWORD)@${database_host}:5432/foxtrail?sslmode=require&search_path=devlake"
+fi
 
 compose_files=(-f "$compose_dir/compose.yaml")
 if [[ -n "$database_url" ]]; then

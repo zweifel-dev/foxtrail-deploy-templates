@@ -147,6 +147,18 @@ ingress:
     # into the TLS Secret keyvault-<release>.
     keyVaultCertificateUri: ""
 
+databaseInit:
+  # Runs database/create.sql before Foxtrail starts, so the database, its two
+  # roles and DevLake's schema exist without a separate step. Reads
+  # DATABASE_ADMIN_URL (postgresql://<admin>:<password>@<host>:5432/postgres?sslmode=require),
+  # FOXTRAIL_DB_PASSWORD and DEVLAKE_DB_PASSWORD from the Secret above.
+  # generic/kubernetes/setup.sh --database-host fills them in.
+  enabled: false
+  image:
+    repository: postgres
+    tag: "16.16"
+    pullPolicy: IfNotPresent
+
 devlake:
   image:
     repository: apache/devlake
