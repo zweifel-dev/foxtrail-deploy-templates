@@ -1,0 +1,16 @@
+# Copy to terraform.tfvars and fill in. Every other input has a default
+# (variables.tf describes them all).
+
+# small (5 to 50 seats), medium (50 to 250) or large (250 to 1,000).
+size = "small"
+
+# The cluster's region.
+location = "eastus"
+
+# Your AKS cluster, with the application routing add-on on.
+aks_cluster_name        = "acme-aks"
+aks_resource_group_name = "acme-aks-rg"
+
+# The cluster's VNet, and a free /28 (or larger) range in it for the database.
+vnet_id              = "/subscriptions/11111111-2222-3333-4444-aaaaaaaaaaaa/resourceGroups/acme-network-rg/providers/Microsoft.Network/virtualNetworks/acme-aks-vnet"
+database_subnet_cidr = "10.224.8.0/28"

@@ -1,0 +1,121 @@
+# Foxtrail on Azure Container Apps
+
+Runs Foxtrail without a cluster or a VM to manage, at every size. Terraform creates a Container Apps environment in a new VNet, Foxtrail with its search sidecar sharing `/data` on an NFS file share, DevLake reachable only inside the environment, a private PostgreSQL 16 and a Key Vault holding every secret. Pick it on Azure when you don't run AKS; for small and medium on one machine, [azure/vm](../vm/) costs less.
+
+| You need | |
+| --- | --- |
+| An Azure subscription | with quota for the Dedicated workload profile of your size (D4, D8 or D16) |
+| Azure rights | Owner, or Contributor and User Access Administrator: Terraform assigns Key Vault roles and locks the database |
+| A DNS name | in a zone where you can add a CNAME and a TXT record |
+| Tools | Terraform 1.9 or later, Azure CLI with the `containerapp` extension |
+| A GitHub App and a license key | [Prerequisites](../../docs/prerequisites.md) |
+
+## What it creates per size
+
+| | small | medium | large |
+| --- | --- | --- | --- |
+| Dedicated workload profile (one node, both apps) | D4 (4 vCPU, 16 GiB) | D8 (8 vCPU, 32 GiB) | D16 (16 vCPU, 64 GiB) |
+| Foxtrail + search sidecar | 1.5 + 0.5 vCPU, 6 + 2 GiB | 3 + 1 vCPU, 12 + 4 GiB | 6 + 2 vCPU, 24 + 8 GiB |
+| DevLake | 0.5 vCPU, 2 GiB | 1 vCPU, 4 GiB | 2 vCPU, 8 GiB |
+| `/data` (Premium Azure Files, NFS) | 128 GiB | 256 GiB | 512 GiB |
+| Azure Database for PostgreSQL Flexible Server 16 | `B_Standard_B2ms` (2 vCPU, 8 GiB, Burstable), 64 GiB, one zone | `GP_Standard_D2ds_v5` (2 vCPU, 8 GiB), 128 GiB, standby in a second zone | `GP_Standard_D4ds_v5` (4 vCPU, 16 GiB), 256 GiB, standby in a second zone |
+| Approximate monthly cost, compute | $397 (profile $225, plan management $73, database $99) | $523 for the profile and plan management, plus the database: see the [pricing calculator](https://azure.microsoft.com/en-us/pricing/calculator/) | $972 for the profile and plan management, plus the database: see the [pricing calculator](https://azure.microsoft.com/en-us/pricing/calculator/) |
+
+In every size: 7 days of database backups, the database reachable only inside the VNet with TLS required, a delete lock on it, a Key Vault (RBAC, purge protection), a Log Analytics workspace (30 days) and a user-assigned identity the apps read secrets with.
+
+Approximate eastus list prices, December 2026, from the [Azure Retail Prices API](https://prices.azure.com/api/retail/prices), 730 hours a month: Dedicated vCPU $0.057077 and memory $0.004978 per GiB an hour, Dedicated plan management $0.10 an hour, Flexible Server Burstable B2ms $0.136 an hour. The file share, database storage, logs and Key Vault are extra: see [Container Apps](https://azure.microsoft.com/en-us/pricing/details/container-apps/), [Azure Files](https://azure.microsoft.com/en-us/pricing/details/storage/files/) and [PostgreSQL Flexible Server](https://azure.microsoft.com/en-us/pricing/details/postgresql/flexible-server/) pricing. A zone-redundant standby bills its compute and storage a second time.
+
+Why Dedicated at every size: the Consumption profile stops at 4 vCPU and 8 GiB per app, below `medium` and `large`, and for an app that runs all day a D4 node costs less than the same app on Consumption. Every number can be overridden on its own (`workload_profile_type`, `foxtrail_memory`, `data_share_gib`, `database_sku_name` and others in `variables.tf`).
+
+## 1. Fill in `terraform.tfvars`
+
+Copy `terraform.tfvars.example` to `terraform.tfvars` and set the size, `public_url`, `github_app_id` and `initial_admin_email`. Leave `secrets_ready = false`.
+
+To use your own VNet, set `create_network = false` with `vnet_id`, `apps_subnet_id` (empty, `/27` or larger, delegated to `Microsoft.App/environments`, with the `Microsoft.Storage` service endpoint) and `database_subnet_id` (empty, delegated to `Microsoft.DBforPostgreSQL/flexibleServers`).
+
+## 2. Apply, put your two secrets, apply again
+
+```sh
+terraform init
+terraform apply
+```
+
+The first apply creates everything except the two container apps. Key Vault has no empty secrets, so Foxtrail can't start until your license key and GitHub App key are in it. From the folder with `license.key` and `github-app.pem`, run what `terraform output -raw put_secrets` prints:
+
+```sh
+az keyvault secret set --vault-name <vault> --name foxtrail-license-key --file license.key
+az keyvault secret set --vault-name <vault> --name foxtrail-github-app-private-key --file github-app.pem
+```
+
+Terraform never holds these two. Then set `secrets_ready = true` in `terraform.tfvars` and apply again. It checks that both secrets are there before it creates the apps.
+
+If an apply stops with `403` and `ForbiddenByRbac` on a Key Vault secret, run it again: a new role assignment takes a minute or two to reach Key Vault.
+
+Every other secret (the database URLs and passwords, the session secret, DevLake's encryption secret, the one-time administrator password) is generated by Terraform and stored in the Key Vault. They are in the Terraform state too: keep it in a protected remote backend, such as an `azurerm` backend in a storage account only your platform team can read.
+
+At its first start, Foxtrail's init container creates the database and its roles (`database/create.sql`), then Foxtrail migrates the database, which can take up to 15 minutes. DevLake restarts a few times until the roles exist.
+
+## 3. Add the DNS records
+
+`terraform output dns_records` lists two records for your host:
+
+| Type | Name | Value |
+| --- | --- | --- |
+| CNAME | your host, such as `foxtrail.acme.example.com` | the Foxtrail app's own address |
+| TXT | `asuid.` and your host | the environment's domain verification id |
+
+The CNAME must point straight at the app's address, not through another CNAME such as a CDN.
+
+## 4. Bind the domain and its free certificate
+
+Once both records resolve, run what `terraform output -raw bind_domain` prints:
+
+```sh
+az containerapp hostname add --resource-group <group> --name foxtrail --hostname foxtrail.acme.example.com
+az containerapp hostname bind --resource-group <group> --name foxtrail --hostname foxtrail.acme.example.com \
+  --environment <environment> --validation-method CNAME
+```
+
+A managed certificate needs the DNS records to exist first, which is why this step comes after the apps and outside Terraform. Issuing it takes a few minutes. Container Apps renews it as long as the app stays reachable from the internet: keep `allowed_cidrs` open to everyone, or bring your own certificate with `az containerapp hostname bind --certificate`.
+
+## 5. Sign in
+
+Open your address and sign in as the initial administrator. Their one-time password:
+
+```sh
+az keyvault secret show --vault-name <vault> --name foxtrail-initial-admin-password --query value -o tsv
+```
+
+Then, in Foxtrail: [connect GitHub, Jira and your other tools](https://foxtrail.tech/docs/administration/integrations) and [give people access](https://foxtrail.tech/docs/administration/users-and-roles).
+
+## Things to know
+
+- **One copy, and changes.** Foxtrail must run as exactly one copy ([One copy](../../docs/operations.md#one-copy)). Container Apps starts a new revision before it stops the old one, so any change that makes a new revision (a new image tag, a new size) would run two copies for a moment. Stop the running revision first, as in [Upgrade](#upgrade).
+- **NFS traffic isn't encrypted.** Container Apps can't mount NFS shares with encryption in transit, so secure transfer is off on the storage account. Only the environment's subnet may reach it. `/data` holds git mirrors and the search index, which the next sync rebuilds; it needs no backup.
+- **DevLake** has internal ingress only: other apps in the environment reach it at `http://foxtrail-devlake`, nothing outside does.
+- **Logs** go to the Log Analytics workspace: `az containerapp logs show -g <group> -n foxtrail --container foxtrail`.
+
+## Change size later
+
+Change `size` in `terraform.tfvars`, stop the running Foxtrail revision (below) and run `terraform apply`. The workload profile changes node type, the share grows, and the database restarts once when its compute changes. Shares and database storage grow but never shrink.
+
+## Upgrade
+
+1. Note the time: the database's point-in-time restore goes back 7 days. See [Upgrades, health checks and backups](../../docs/operations.md).
+2. Stop the running revision, so two copies never run:
+
+   ```sh
+   az containerapp revision list -g <group> -n foxtrail --query "[?properties.active].name" -o tsv
+   az containerapp revision deactivate -g <group> -n foxtrail --revision <name>
+   ```
+
+3. Set `image_tag` to the new version and run `terraform apply`. The new revision starts and migrates the database.
+
+## Delete
+
+Two protections are on:
+
+- **The database has a delete lock.** Set `deletion_protection = false`, run `terraform apply`, then `terraform destroy`. Deleting the server deletes its backups.
+- **The Key Vault has purge protection.** `terraform destroy` soft-deletes it; Azure keeps it, and its secrets, for 90 days.
+
+More: [Run the containers](../../docs/containers.md), [Troubleshooting](../../docs/troubleshooting.md).

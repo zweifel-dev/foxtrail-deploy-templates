@@ -1,0 +1,36 @@
+# Foxtrail on AKS with the application routing add-on: the values you fill in.
+# Everything else has a working default in charts/foxtrail/values.yaml.
+#
+#   helm install foxtrail ../../charts/foxtrail -n foxtrail -f values.yaml
+
+# small (5 to 50 seats), medium (50 to 250) or large (250 to 1,000). Use the
+# same size as in terraform.tfvars.
+size: small
+
+# The address people and MCP clients use.
+publicUrl: https://foxtrail.acme.example.com
+
+github:
+  # Your GitHub App's id.
+  appId: "123456"
+
+initialAdmin:
+  # The first administrator. setup.sh prints their one-time password.
+  email: platform-admin@acme.example.com
+
+ingress:
+  # The add-on's managed NGINX (class webapprouting.kubernetes.azure.com).
+  preset: azure-app-routing
+  azure:
+    # The certificate_uri output: the certificate foxtrail-tls in the
+    # template's Key Vault. The add-on copies it into the TLS Secret.
+    keyVaultCertificateUri: https://foxtrail-kv-a1b2c3.vault.azure.net/certificates/foxtrail-tls
+
+# Creates the database and its roles at each start, from the administrator
+# setup.sh --database-host stored.
+databaseInit:
+  enabled: true
+
+persistence:
+  # AKS's Premium SSD class, for /data.
+  storageClass: managed-csi-premium
