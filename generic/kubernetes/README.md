@@ -7,7 +7,7 @@ The Helm chart on a cluster you already run: k3s, OpenShift, Rancher, on-premise
 | Kubernetes 1.30 or later | amd64 nodes with room for your [size](../../SIZES.md) |
 | An ingress controller | ingress-nginx, Traefik or another; cert-manager if it should issue the certificate |
 | A ReadWriteOnce StorageClass | for `/data` |
-| PostgreSQL 16 | any provider, made with [Database setup](../../docs/database.md); or `--in-cluster-postgres` below for a small install |
+| PostgreSQL 16 | any provider; its administrator's user and password are enough. Or none, for a small install (below) |
 | Helm 3 or 4, kubectl, openssl | on your machine |
 | A GitHub App and a license key | [Prerequisites](../../docs/prerequisites.md) |
 
@@ -17,17 +17,20 @@ Set `size`, `publicUrl`, `github.appId`, `initialAdmin.email` and the ingress li
 
 ## 2. Create the Secrets
 
-From this folder, with your license key and the GitHub App's private key:
+From this folder, with your license key, the GitHub App's private key, and your PostgreSQL 16 server's administrator:
 
 ```sh
-./setup.sh --license-key license.key --github-app-key github-app.pem \
-  --database-url 'postgresql://foxtrail:<password>@<host>:5432/foxtrail?sslmode=require' \
-  --devlake-database-url 'postgres://foxtrail_devlake:<password>@<host>:5432/foxtrail?sslmode=require&search_path=devlake'
+DATABASE_ADMIN_PASSWORD='<admin password>' ./setup.sh \
+  --license-key license.key --github-app-key github-app.pem \
+  --database-host db.acme.example.com --database-admin-user postgres
 ```
 
-For a small install without a database server, use `--in-cluster-postgres` instead of the two URLs: it runs PostgreSQL 16 in the namespace and fills in the URLs itself. Back up its volume, or move to a managed database later.
+`setup.sh` generates the database role passwords, the session secret, DevLake's encryption secret and a one-time administrator password, and prints the password. Running it again keeps what it generated. With `--database-host`, set `databaseInit.enabled: true` in `values.yaml` (it is already there): Foxtrail then creates its database and roles on that server before it starts.
 
-`setup.sh` generates the session secret, DevLake's encryption secret and a one-time administrator password, and prints the password. Running it again keeps the generated secrets.
+Two other ways, instead of `--database-host`:
+
+- **Roles already made** with [Database setup](../../docs/database.md): give `--database-url` and `--devlake-database-url`, and set `databaseInit.enabled: false`.
+- **No database server**, for a small install: `--in-cluster-postgres` runs PostgreSQL 16 in the namespace and fills in the URLs. Set `databaseInit.enabled: false`. Back up its volume, or move to a managed database later.
 
 ## 3. Install
 

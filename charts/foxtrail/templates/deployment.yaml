@@ -48,6 +48,40 @@ spec:
         seccompProfile:
           type: RuntimeDefault
       terminationGracePeriodSeconds: 60
+      {{- if .Values.databaseInit.enabled }}
+      initContainers:
+        # Creates or updates the database, the two roles and DevLake's schema
+        # (database/create.sql, which changes nothing but the passwords when
+        # run again) with the administrator's URL, before Foxtrail starts.
+        - name: database-init
+          image: {{ printf "%s:%s" .Values.databaseInit.image.repository .Values.databaseInit.image.tag | quote }}
+          imagePullPolicy: {{ .Values.databaseInit.image.pullPolicy }}
+          command: ["psql"]
+          args:
+            - "$(DATABASE_ADMIN_URL)"
+            - "-v"
+            - "foxtrail_password=$(FOXTRAIL_DB_PASSWORD)"
+            - "-v"
+            - "devlake_password=$(DEVLAKE_DB_PASSWORD)"
+            - "-f"
+            - "/foxtrail/create.sql"
+          env:
+            {{- range list "DATABASE_ADMIN_URL" "FOXTRAIL_DB_PASSWORD" "DEVLAKE_DB_PASSWORD" }}
+            {{- include "foxtrail.secretKeyEnv" (dict "name" . "secret" $.Values.secrets.name) | nindent 12 }}
+            {{- end }}
+          securityContext:
+            {{- include "foxtrail.containerSecurity" . | nindent 12 }}
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+          volumeMounts:
+            - name: database-init
+              mountPath: /foxtrail
+              readOnly: true
+      {{- end }}
       containers:
         - name: foxtrail
           image: {{ include "foxtrail.image" . | quote }}
@@ -145,6 +179,11 @@ spec:
             claimName: {{ $claim }}
         - name: tmp
           emptyDir: {}
+        {{- if .Values.databaseInit.enabled }}
+        - name: database-init
+          configMap:
+            name: {{ include "foxtrail.fullname" . }}-database-init
+        {{- end }}
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}

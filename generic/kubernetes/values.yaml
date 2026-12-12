@@ -27,6 +27,11 @@ ingress:
     cert-manager.io/cluster-issuer: letsencrypt
   tlsSecretName: foxtrail-tls
 
+# Creates the database and its roles at each start, from the administrator
+# setup.sh --database-host stored. false with the other two setup.sh ways.
+databaseInit:
+  enabled: true
+
 persistence:
   # A ReadWriteOnce StorageClass for /data. Empty: the cluster's default.
   storageClass: ""

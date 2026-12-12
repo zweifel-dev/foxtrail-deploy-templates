@@ -200,6 +200,19 @@ check_equal "gke-external: ManagedCertificate and FrontendConfig, NEG on the Ser
       | .kind + "/" + .metadata.name + (select(.kind == "Service") | ":" + .metadata.annotations."cloud.google.com/neg" // "")' \
       "$out/preset-gke-external.yaml" | sort | tr '\n' ' ' | sed 's/ $//')"
 
+step "render assertions: databaseInit"
+check_equal "databaseInit on: init container and the create.sql ConfigMap" \
+  "ConfigMap/foxtrail-database-init init:database-init" \
+  "$(run_tool YQ -N '(select(.kind == "ConfigMap") | "ConfigMap/" + .metadata.name),
+      (select(.kind == "Deployment" and .metadata.name == "foxtrail") | .spec.template.spec.initContainers[] | "init:" + .name)' \
+      "$out/preset-gke-internal.yaml" | sort | tr '\n' ' ' | sed 's/ $//')"
+check_equal "databaseInit: the ConfigMap holds database/create.sql" \
+  "$(sha256sum <database/create.sql | cut -d' ' -f1)" \
+  "$(run_tool YQ -N 'select(.kind == "ConfigMap") | .data."create.sql"' "$out/preset-gke-internal.yaml" | sha256sum | cut -d' ' -f1)"
+check_equal "databaseInit off: no init container" "" \
+  "$(run_tool YQ -N 'select(.kind == "Deployment" and .metadata.name == "foxtrail") | .spec.template.spec.initContainers[]?.name' \
+      "$out/preset-gke-external.yaml")"
+
 if [[ "$failures" -gt 0 ]]; then
   fail "render assertions: $failures failed"
 fi
