@@ -13,6 +13,33 @@ variable "tags" {
   default     = {}
 }
 
+variable "size" {
+  description = "small, medium or large (SIZES.md). Sets the task CPU and memory, and with capacity ec2 the instance type; each can be overridden on its own."
+  type        = string
+  default     = "small"
+
+  validation {
+    condition     = contains(["small", "medium", "large"], var.size)
+    error_message = "size is small, medium or large."
+  }
+}
+
+variable "capacity" {
+  description = "Where the tasks run: fargate, or ec2 (an Auto Scaling group of ECS-optimized Amazon Linux 2023 instances that the module creates, used through an ECS capacity provider)."
+  type        = string
+  default     = "fargate"
+
+  validation {
+    condition     = contains(["fargate", "ec2"], var.capacity)
+    error_message = "capacity is fargate or ec2."
+  }
+
+  validation {
+    condition     = var.capacity == "fargate" || var.cluster_arn == null
+    error_message = "With capacity ec2 the module creates the cluster and its capacity provider: leave cluster_arn null."
+  }
+}
+
 # Network
 
 variable "vpc_id" {
@@ -76,9 +103,10 @@ variable "image_repository" {
 }
 
 variable "image_tag" {
-  description = "Foxtrail image tag. The default is the version this module was tested with."
+  description = "Foxtrail image tag. The default is the version this module was tested with; null means the default."
   type        = string
   default     = "0.2.0"
+  nullable    = false
 
   validation {
     condition     = var.image_tag != "" && var.image_tag != "latest"
@@ -115,15 +143,32 @@ variable "secret_env_names" {
         "FOXTRAIL_SESSION_SECRET",
         "FOXTRAIL_LICENSE_KEY",
         "FOXTRAIL_GITHUB_APP_PRIVATE_KEY",
-      ] : contains(var.secret_env_names, required)
+      ] : contains(concat(var.secret_env_names, var.provided_secret_arn == null ? [] : var.provided_secret_env_names), required)
     ])
-    error_message = "secret_env_names must include FOXTRAIL_DATABASE_URL, FOXTRAIL_SESSION_SECRET, FOXTRAIL_LICENSE_KEY and FOXTRAIL_GITHUB_APP_PRIVATE_KEY."
+    error_message = "secret_env_names (with provided_secret_env_names, when provided_secret_arn is set) must include FOXTRAIL_DATABASE_URL, FOXTRAIL_SESSION_SECRET, FOXTRAIL_LICENSE_KEY and FOXTRAIL_GITHUB_APP_PRIVATE_KEY."
   }
 
   validation {
-    condition     = var.auth_mode != "microsoft" || contains(var.secret_env_names, "FOXTRAIL_OIDC_CLIENT_SECRET")
-    error_message = "With auth_mode microsoft, secret_env_names must include FOXTRAIL_OIDC_CLIENT_SECRET."
+    condition     = var.auth_mode != "microsoft" || contains(concat(var.secret_env_names, var.provided_secret_arn == null ? [] : var.provided_secret_env_names), "FOXTRAIL_OIDC_CLIENT_SECRET")
+    error_message = "With auth_mode microsoft, secret_env_names or provided_secret_env_names must include FOXTRAIL_OIDC_CLIENT_SECRET."
   }
+
+  validation {
+    condition     = var.provided_secret_arn == null || length(setintersection(var.secret_env_names, var.provided_secret_env_names)) == 0
+    error_message = "A key can come from secret_arn or from provided_secret_arn, not both: remove it from one of the two lists."
+  }
+}
+
+variable "provided_secret_arn" {
+  description = "A second Secrets Manager secret (JSON), for the values you bring yourself, such as the license key and the GitHub App's private key. Null: every key comes from secret_arn."
+  type        = string
+  default     = null
+}
+
+variable "provided_secret_env_names" {
+  description = "The keys provided_secret_arn holds, read the same way as secret_env_names. Used only when provided_secret_arn is set."
+  type        = list(string)
+  default     = ["FOXTRAIL_LICENSE_KEY", "FOXTRAIL_GITHUB_APP_PRIVATE_KEY"]
 }
 
 variable "secrets_kms_key_arn" {
@@ -241,15 +286,15 @@ variable "environment" {
 }
 
 variable "foxtrail_cpu" {
-  description = "Task CPU units (1024 = 1 vCPU). A starting point, not a measurement."
+  description = "Task CPU units (1024 = 1 vCPU). Null: from size (small 2048, medium 4096, large 8192). A starting point, not a measurement."
   type        = number
-  default     = 2048
+  default     = null
 }
 
 variable "foxtrail_memory" {
-  description = "Task memory in MiB. A starting point: watch it during the first full sync."
+  description = "Task memory in MiB. Null: from size (small 8192, medium 16384, large 32768). A starting point: watch it during the first full sync."
   type        = number
-  default     = 8192
+  default     = null
 }
 
 variable "zoekt_memory_reservation" {
@@ -284,18 +329,35 @@ variable "devlake_secret_arn" {
 }
 
 variable "devlake_cpu" {
-  description = "DevLake task CPU units."
+  description = "DevLake task CPU units. Null: from size (small 512, medium 1024, large 2048)."
   type        = number
-  default     = 512
+  default     = null
 }
 
 variable "devlake_memory" {
-  description = "DevLake task memory in MiB."
+  description = "DevLake task memory in MiB. Null: from size (small 2048, medium 4096, large 8192)."
   type        = number
-  default     = 2048
+  default     = null
 }
 
 # Database
+
+variable "database_init" {
+  description = "Run database/create.sql before Foxtrail starts, in a container database-init of the Foxtrail task, so the database, its two roles and DevLake's schema exist without a separate step. Reads DATABASE_ADMIN_URL (postgresql://<admin>:<password>@<host>:5432/postgres?sslmode=require), FOXTRAIL_DB_PASSWORD and DEVLAKE_DB_PASSWORD from secret_arn; list none of them in secret_env_names."
+  type        = bool
+  default     = false
+
+  validation {
+    condition     = !var.database_init || length(setintersection(var.secret_env_names, ["DATABASE_ADMIN_URL", "FOXTRAIL_DB_PASSWORD", "DEVLAKE_DB_PASSWORD"])) == 0
+    error_message = "With database_init, keep DATABASE_ADMIN_URL, FOXTRAIL_DB_PASSWORD and DEVLAKE_DB_PASSWORD out of secret_env_names: only database-init reads them."
+  }
+}
+
+variable "database_init_image" {
+  description = "The psql image database-init runs."
+  type        = string
+  default     = "postgres:16.16"
+}
 
 variable "database_security_group_id" {
   description = "Your database's security group. When set, the module adds rules that admit 5432 from Foxtrail and DevLake."
@@ -381,6 +443,37 @@ variable "service_discovery_namespace" {
   description = "Private DNS name for Cloud Map, under which DevLake and the Collector are found. Null: <name>.internal."
   type        = string
   default     = null
+}
+
+# EC2 capacity (capacity = "ec2")
+
+variable "instance_type" {
+  description = "With capacity ec2, the instance type. Null: from size (small m7i.xlarge, medium m7i.2xlarge, large m7i.4xlarge). It must be x86_64 and hold the Foxtrail and DevLake tasks together."
+  type        = string
+  default     = null
+}
+
+variable "ami_id" {
+  description = "With capacity ec2, the AMI. Null: the newest ECS-optimized Amazon Linux 2023 x86_64 AMI, read from SSM at each plan, so an apply after AWS publishes a new one replaces the instance. Pin an id to choose when that happens."
+  type        = string
+  default     = null
+}
+
+variable "max_instances" {
+  description = "With capacity ec2, the most instances the Auto Scaling group may run. Every size fits on one; the second is room for replacing it."
+  type        = number
+  default     = 2
+
+  validation {
+    condition     = var.max_instances >= 1
+    error_message = "max_instances is at least 1."
+  }
+}
+
+variable "root_volume_size" {
+  description = "With capacity ec2, the instance's root volume in GiB (images and container logs; /data stays on EFS)."
+  type        = number
+  default     = 50
 }
 
 variable "log_retention_days" {

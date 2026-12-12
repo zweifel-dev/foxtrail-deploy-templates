@@ -9,7 +9,7 @@ Ready-made templates to run [Foxtrail](https://foxtrail.tech) yourself. Pick whe
 | Any Kubernetes cluster | [generic/kubernetes](generic/kubernetes/) | The Helm chart, its Secrets, optionally PostgreSQL in the cluster | small, medium, large |
 | One Linux machine, anywhere | [generic/docker-vm](generic/docker-vm/) | Docker, Foxtrail, Caddy with a certificate, nightly database dumps | small, medium |
 | Amazon EKS | [examples/eks](examples/eks/) | Helm values for the AWS Load Balancer Controller | small, medium, large |
-| Amazon ECS on Fargate | [terraform/ecs](terraform/ecs/) | ECS service, load balancer, EFS | small (set CPU and memory for more) |
+| Amazon ECS on Fargate | [aws/ecs-fargate](aws/ecs-fargate/) | ECS service, load balancer, EFS | small (set CPU and memory for more) |
 | Just trying it on a laptop | [Try Foxtrail on one machine](docs/compose-trial.md) | The Compose trial | |
 | Not running it yourself | Hosted Foxtrail | Email support@foxtrail.tech | |
 

@@ -28,7 +28,7 @@ resource "aws_ecs_task_definition" "collector" {
   count = var.collector_enabled ? 1 : 0
 
   family                   = "${var.name}-collector"
-  requires_compatibilities = ["FARGATE"]
+  requires_compatibilities = local.requires_compatibilities
   network_mode             = "awsvpc"
   cpu                      = var.collector_cpu
   memory                   = var.collector_memory
@@ -70,8 +70,24 @@ resource "aws_ecs_service" "collector" {
   name             = "${var.name}-collector"
   cluster          = local.cluster_arn
   task_definition  = aws_ecs_task_definition.collector[0].arn
-  launch_type      = "FARGATE"
-  platform_version = "LATEST"
+  launch_type      = local.launch_type
+  platform_version = local.platform_version
+
+  dynamic "capacity_provider_strategy" {
+    for_each = local.capacity_provider
+    content {
+      capacity_provider = capacity_provider_strategy.value
+      weight            = 1
+    }
+  }
+
+  dynamic "ordered_placement_strategy" {
+    for_each = local.fargate ? [] : ["memory"]
+    content {
+      type  = "binpack"
+      field = ordered_placement_strategy.value
+    }
+  }
 
   desired_count                      = 1
   deployment_minimum_healthy_percent = 100
@@ -89,4 +105,6 @@ resource "aws_ecs_service" "collector" {
 
   propagate_tags = "SERVICE"
   tags           = var.tags
+
+  depends_on = [aws_ecs_cluster_capacity_providers.ec2]
 }

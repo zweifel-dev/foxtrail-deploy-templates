@@ -35,17 +35,50 @@ locals {
     var.environment,
   )
 
-  # Secret settings, read from the Secrets Manager secret by JSON key.
-  foxtrail_secrets = [
-    for name in var.secret_env_names : { name = name, valueFrom = "${var.secret_arn}:${name}::" }
-  ]
+  # Secret settings, read from the Secrets Manager secrets by JSON key:
+  # secret_arn, and provided_secret_arn when set.
+  foxtrail_secrets = concat(
+    [for name in var.secret_env_names : { name = name, valueFrom = "${var.secret_arn}:${name}::" }],
+    var.provided_secret_arn == null ? [] : [
+      for name in var.provided_secret_env_names : { name = name, valueFrom = "${var.provided_secret_arn}:${name}::" }
+    ],
+  )
 
   repository_credentials = {
     for key, arn in { repositoryCredentials = var.repository_credentials_arn } :
     key => { credentialsParameter = arn } if arn != null
   }
 
-  foxtrail_containers = [
+  # database-init: database/create.sql, run with psql before Foxtrail starts.
+  # The script changes nothing but the two role passwords when run again, so
+  # it runs at every start. It travels in the environment (no file store
+  # needed) and reaches psql on standard input.
+  database_init_sql = file("${path.module}/../../charts/foxtrail/files/database/create.sql")
+
+  database_init_containers = var.database_init ? [{
+    name      = "database-init"
+    image     = var.database_init_image
+    essential = false
+    command = ["sh", "-c", join(" ", [
+      "printf '%s\\n' \"$CREATE_SQL\" |",
+      "psql \"$DATABASE_ADMIN_URL\" -v foxtrail_password=\"$FOXTRAIL_DB_PASSWORD\" -v devlake_password=\"$DEVLAKE_DB_PASSWORD\" -f -",
+    ])]
+    environment = [{ name = "CREATE_SQL", value = local.database_init_sql }]
+    secrets = [
+      for name in ["DATABASE_ADMIN_URL", "FOXTRAIL_DB_PASSWORD", "DEVLAKE_DB_PASSWORD"] :
+      { name = name, valueFrom = "${var.secret_arn}:${name}::" }
+    ]
+    logConfiguration = {
+      logDriver = "awslogs"
+      options = {
+        awslogs-group         = aws_cloudwatch_log_group.foxtrail.name
+        awslogs-region        = local.region
+        awslogs-stream-prefix = "database-init"
+      }
+    }
+  }] : []
+
+  foxtrail_containers = concat(local.database_init_containers, [
     merge({
       name      = "foxtrail"
       image     = local.image
@@ -56,7 +89,10 @@ locals {
       environment  = [for name in sort(keys(local.foxtrail_environment)) : { name = name, value = local.foxtrail_environment[name] }]
       secrets      = local.foxtrail_secrets
       mountPoints  = [{ sourceVolume = "data", containerPath = "/data", readOnly = false }]
-      dependsOn    = [{ containerName = "zoekt", condition = "START" }]
+      dependsOn = concat(
+        [{ containerName = "zoekt", condition = "START" }],
+        var.database_init ? [{ containerName = "database-init", condition = "SUCCESS" }] : [],
+      )
       # Checks only that the process serves (not the database or zoekt). The
       # service's grace period covers the migration at start.
       healthCheck = {
@@ -102,15 +138,15 @@ locals {
         }
       }
     }, local.repository_credentials),
-  ]
+  ])
 }
 
 resource "aws_ecs_task_definition" "foxtrail" {
   family                   = var.name
-  requires_compatibilities = ["FARGATE"]
+  requires_compatibilities = local.requires_compatibilities
   network_mode             = "awsvpc"
-  cpu                      = var.foxtrail_cpu
-  memory                   = var.foxtrail_memory
+  cpu                      = local.foxtrail_cpu
+  memory                   = local.foxtrail_memory
   execution_role_arn       = aws_iam_role.execution.arn
   task_role_arn            = aws_iam_role.foxtrail_task.arn
 
@@ -140,8 +176,25 @@ resource "aws_ecs_service" "foxtrail" {
   name             = var.name
   cluster          = local.cluster_arn
   task_definition  = aws_ecs_task_definition.foxtrail.arn
-  launch_type      = "FARGATE"
-  platform_version = "LATEST"
+  launch_type      = local.launch_type
+  platform_version = local.platform_version
+
+  dynamic "capacity_provider_strategy" {
+    for_each = local.capacity_provider
+    content {
+      capacity_provider = capacity_provider_strategy.value
+      weight            = 1
+    }
+  }
+
+  # On EC2, fill one instance before starting another.
+  dynamic "ordered_placement_strategy" {
+    for_each = local.fargate ? [] : ["memory"]
+    content {
+      type  = "binpack"
+      field = ordered_placement_strategy.value
+    }
+  }
 
   # Exactly one copy, and the old one stops before the new one starts: every
   # Foxtrail process runs the sync runner, whose one-sync-at-a-time lock is
@@ -173,5 +226,5 @@ resource "aws_ecs_service" "foxtrail" {
   propagate_tags = "SERVICE"
   tags           = var.tags
 
-  depends_on = [aws_lb_listener.https, aws_efs_mount_target.data]
+  depends_on = [aws_lb_listener.https, aws_efs_mount_target.data, aws_ecs_cluster_capacity_providers.ec2]
 }

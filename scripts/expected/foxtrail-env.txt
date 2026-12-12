@@ -1,5 +1,5 @@
 # Foxtrail's environment as the chart and the ECS module set it (spec FR-17).
-# Read by scripts/check-render.sh and terraform/ecs/tests/plan.tftest.hcl.
+# Read by scripts/check-render.sh and modules/aws-ecs/tests/plan.tftest.hcl.
 # One setting per line: NAME SOURCE WHEN
 #   SOURCE  value: a plain value
 #           secret: read from the secret, under a key named as the variable

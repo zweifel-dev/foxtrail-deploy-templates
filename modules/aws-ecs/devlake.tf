@@ -3,10 +3,10 @@
 
 resource "aws_ecs_task_definition" "devlake" {
   family                   = "${var.name}-devlake"
-  requires_compatibilities = ["FARGATE"]
+  requires_compatibilities = local.requires_compatibilities
   network_mode             = "awsvpc"
-  cpu                      = var.devlake_cpu
-  memory                   = var.devlake_memory
+  cpu                      = local.devlake_cpu
+  memory                   = local.devlake_memory
   execution_role_arn       = aws_iam_role.execution.arn
 
   runtime_platform {
@@ -56,8 +56,24 @@ resource "aws_ecs_service" "devlake" {
   name             = "${var.name}-devlake"
   cluster          = local.cluster_arn
   task_definition  = aws_ecs_task_definition.devlake.arn
-  launch_type      = "FARGATE"
-  platform_version = "LATEST"
+  launch_type      = local.launch_type
+  platform_version = local.platform_version
+
+  dynamic "capacity_provider_strategy" {
+    for_each = local.capacity_provider
+    content {
+      capacity_provider = capacity_provider_strategy.value
+      weight            = 1
+    }
+  }
+
+  dynamic "ordered_placement_strategy" {
+    for_each = local.fargate ? [] : ["memory"]
+    content {
+      type  = "binpack"
+      field = ordered_placement_strategy.value
+    }
+  }
 
   desired_count                      = 1
   deployment_minimum_healthy_percent = 0
@@ -80,4 +96,6 @@ resource "aws_ecs_service" "devlake" {
 
   propagate_tags = "SERVICE"
   tags           = var.tags
+
+  depends_on = [aws_ecs_cluster_capacity_providers.ec2]
 }

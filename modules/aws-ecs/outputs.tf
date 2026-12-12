@@ -42,3 +42,35 @@ output "collector_otlp_http_endpoint" {
   description = "Where agents in the VPC send OTLP over HTTP, when the Collector runs."
   value       = var.collector_enabled ? "http://collector.${local.namespace}:4318" : null
 }
+
+output "cluster_name" {
+  description = "The ECS cluster's name, for aws ecs commands."
+  value       = element(split("/", local.cluster_arn), 1)
+}
+
+output "service_names" {
+  description = "The ECS services, for aws ecs update-service."
+  value = {
+    foxtrail  = aws_ecs_service.foxtrail.name
+    devlake   = aws_ecs_service.devlake.name
+    collector = var.collector_enabled ? aws_ecs_service.collector[0].name : null
+  }
+}
+
+output "task_sizes" {
+  description = "CPU units and memory (MiB) of the Foxtrail and DevLake tasks, from size and the overrides."
+  value = {
+    foxtrail = { cpu = local.foxtrail_cpu, memory = local.foxtrail_memory }
+    devlake  = { cpu = local.devlake_cpu, memory = local.devlake_memory }
+  }
+}
+
+output "autoscaling_group_name" {
+  description = "With capacity ec2, the Auto Scaling group of the ECS instances."
+  value       = local.fargate ? null : aws_autoscaling_group.ec2[0].name
+}
+
+output "instance_type" {
+  description = "With capacity ec2, the instance type."
+  value       = local.fargate ? null : local.instance_type
+}

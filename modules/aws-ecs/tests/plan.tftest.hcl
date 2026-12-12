@@ -1,5 +1,5 @@
 # Plan-only tests with a mocked AWS provider: no AWS account needed.
-# Run from terraform/ecs:  terraform init -backend=false && terraform test
+# Run from modules/aws-ecs:  terraform init -backend=false && terraform test
 #
 # The expected Foxtrail settings come from scripts/expected/foxtrail-env.txt,
 # the same list the chart's render assertions read.
@@ -42,6 +42,15 @@ mock_provider "aws" {
   }
   mock_resource "aws_lb_target_group" {
     defaults = { arn = "arn:aws:elasticloadbalancing:us-east-1:111122223333:targetgroup/acme-foxtrail-app/abc" }
+  }
+  mock_data "aws_ssm_parameter" {
+    defaults = { value = "ami-0123456789abcdef0" }
+  }
+  mock_resource "aws_iam_instance_profile" {
+    defaults = { arn = "arn:aws:iam::111122223333:instance-profile/acme-foxtrail-instance" }
+  }
+  mock_resource "aws_autoscaling_group" {
+    defaults = { arn = "arn:aws:autoscaling:us-east-1:111122223333:autoScalingGroup:abc:autoScalingGroupName/acme-foxtrail-ecs" }
   }
   mock_resource "aws_service_discovery_service" {
     defaults = { arn = "arn:aws:servicediscovery:us-east-1:111122223333:service/srv-abc" }
@@ -106,6 +115,25 @@ run "password_sign_in" {
       s.valueFrom == "${var.secret_arn}:${s.name}::"
     ])
     error_message = "Each secret must read the JSON key named as the variable: <arn>:<NAME>::."
+  }
+
+  # size small (the default) keeps 0.1.0's task sizes.
+  assert {
+    condition = (
+      aws_ecs_task_definition.foxtrail.cpu == "2048" && aws_ecs_task_definition.foxtrail.memory == "8192" &&
+      aws_ecs_task_definition.devlake.cpu == "512" && aws_ecs_task_definition.devlake.memory == "2048"
+    )
+    error_message = "size small: Foxtrail 2048/8192, DevLake 512/2048."
+  }
+
+  assert {
+    condition     = length([for c in jsondecode(aws_ecs_task_definition.foxtrail.container_definitions) : c if c.name == "database-init"]) == 0
+    error_message = "No database-init container unless database_init."
+  }
+
+  assert {
+    condition     = length(aws_autoscaling_group.ec2) == 0 && length(aws_ecs_service.foxtrail.capacity_provider_strategy) == 0
+    error_message = "capacity fargate creates no instances and no capacity provider strategy."
   }
 
   # AC-6
@@ -337,4 +365,264 @@ run "rejects_missing_required_secret" {
   }
 
   expect_failures = [var.secret_env_names]
+}
+
+run "size_medium" {
+  command = plan
+
+  variables {
+    size = "medium"
+  }
+
+  assert {
+    condition = (
+      aws_ecs_task_definition.foxtrail.cpu == "4096" && aws_ecs_task_definition.foxtrail.memory == "16384" &&
+      aws_ecs_task_definition.devlake.cpu == "1024" && aws_ecs_task_definition.devlake.memory == "4096"
+    )
+    error_message = "size medium: Foxtrail 4096/16384, DevLake 1024/4096."
+  }
+}
+
+run "size_large_with_override" {
+  command = plan
+
+  variables {
+    size            = "large"
+    foxtrail_memory = 61440
+  }
+
+  assert {
+    condition = (
+      aws_ecs_task_definition.foxtrail.cpu == "8192" && aws_ecs_task_definition.foxtrail.memory == "61440" &&
+      aws_ecs_task_definition.devlake.cpu == "2048" && aws_ecs_task_definition.devlake.memory == "8192"
+    )
+    error_message = "size large: Foxtrail 8192 CPU, DevLake 2048/8192; foxtrail_memory overrides the size."
+  }
+}
+
+run "rejects_unknown_size" {
+  command = plan
+
+  variables {
+    size = "huge"
+  }
+
+  expect_failures = [var.size]
+}
+
+run "capacity_ec2" {
+  command = plan
+
+  variables {
+    capacity = "ec2"
+    size     = "medium"
+  }
+
+  assert {
+    condition = alltrue([
+      for td in [aws_ecs_task_definition.foxtrail, aws_ecs_task_definition.devlake] :
+      td.requires_compatibilities == toset(["EC2"]) && td.network_mode == "awsvpc"
+    ])
+    error_message = "With capacity ec2, the task definitions require EC2 and keep awsvpc."
+  }
+
+  assert {
+    condition = alltrue([
+      for svc in [aws_ecs_service.foxtrail, aws_ecs_service.devlake] :
+      one(svc.capacity_provider_strategy).capacity_provider == "acme-foxtrail-ec2" &&
+      one(svc.ordered_placement_strategy).type == "binpack"
+    ])
+    error_message = "With capacity ec2, the services use the capacity provider, not a launch type."
+  }
+
+  assert {
+    condition = (
+      aws_launch_template.ec2[0].instance_type == "m7i.2xlarge" &&
+      aws_launch_template.ec2[0].image_id == "ami-0123456789abcdef0" &&
+      data.aws_ssm_parameter.ecs_ami[0].name == "/aws/service/ecs/optimized-ami/amazon-linux-2023/recommended/image_id"
+    )
+    error_message = "size medium on EC2: m7i.2xlarge from the ECS-optimized Amazon Linux 2023 AMI."
+  }
+
+  assert {
+    condition = (
+      aws_launch_template.ec2[0].metadata_options[0].http_tokens == "required" &&
+      strcontains(base64decode(aws_launch_template.ec2[0].user_data), "ECS_CLUSTER=acme-foxtrail") &&
+      strcontains(base64decode(aws_launch_template.ec2[0].user_data), "ECS_AWSVPC_BLOCK_IMDS=true")
+    )
+    error_message = "The instances join the cluster, require IMDSv2 and keep the tasks away from the instance metadata."
+  }
+
+  assert {
+    condition = (
+      aws_autoscaling_group.ec2[0].protect_from_scale_in &&
+      aws_autoscaling_group.ec2[0].vpc_zone_identifier == toset(var.private_subnet_ids) &&
+      aws_ecs_capacity_provider.ec2[0].auto_scaling_group_provider[0].managed_scaling[0].status == "ENABLED" &&
+      aws_ecs_capacity_provider.ec2[0].auto_scaling_group_provider[0].managed_termination_protection == "ENABLED"
+    )
+    error_message = "The Auto Scaling group runs in the private subnets under a capacity provider with managed scaling."
+  }
+
+  assert {
+    condition     = one(aws_ecs_task_definition.foxtrail.volume).efs_volume_configuration[0].file_system_id == aws_efs_file_system.data.id
+    error_message = "/data stays on EFS with capacity ec2."
+  }
+}
+
+run "capacity_ec2_large_instance" {
+  command = plan
+
+  variables {
+    capacity = "ec2"
+    size     = "large"
+  }
+
+  assert {
+    condition     = aws_launch_template.ec2[0].instance_type == "m7i.4xlarge"
+    error_message = "size large on EC2: m7i.4xlarge."
+  }
+}
+
+run "capacity_ec2_instance_override" {
+  command = plan
+
+  variables {
+    capacity      = "ec2"
+    instance_type = "m7i.8xlarge"
+    ami_id        = "ami-0fedcba9876543210"
+  }
+
+  assert {
+    condition     = aws_launch_template.ec2[0].instance_type == "m7i.8xlarge" && aws_launch_template.ec2[0].image_id == "ami-0fedcba9876543210" && length(data.aws_ssm_parameter.ecs_ami) == 0
+    error_message = "instance_type and ami_id override the size and the SSM parameter."
+  }
+}
+
+run "rejects_ec2_with_existing_cluster" {
+  command = plan
+
+  variables {
+    capacity    = "ec2"
+    cluster_arn = "arn:aws:ecs:us-east-1:111122223333:cluster/acme-shared"
+  }
+
+  expect_failures = [var.capacity]
+}
+
+run "provided_secret" {
+  command = plan
+
+  variables {
+    provided_secret_arn = "arn:aws:secretsmanager:us-east-1:111122223333:secret:acme/foxtrail-provided-AbCdEf"
+    secret_env_names = [
+      "FOXTRAIL_DATABASE_URL",
+      "FOXTRAIL_SESSION_SECRET",
+      "FOXTRAIL_INITIAL_ADMIN_PASSWORD",
+    ]
+  }
+
+  assert {
+    condition = {
+      for s in one([for c in jsondecode(aws_ecs_task_definition.foxtrail.container_definitions) : c if c.name == "foxtrail"]).secrets : s.name => s.valueFrom
+      } == {
+      FOXTRAIL_DATABASE_URL           = "${var.secret_arn}:FOXTRAIL_DATABASE_URL::"
+      FOXTRAIL_SESSION_SECRET         = "${var.secret_arn}:FOXTRAIL_SESSION_SECRET::"
+      FOXTRAIL_INITIAL_ADMIN_PASSWORD = "${var.secret_arn}:FOXTRAIL_INITIAL_ADMIN_PASSWORD::"
+      FOXTRAIL_LICENSE_KEY            = "${var.provided_secret_arn}:FOXTRAIL_LICENSE_KEY::"
+      FOXTRAIL_GITHUB_APP_PRIVATE_KEY = "${var.provided_secret_arn}:FOXTRAIL_GITHUB_APP_PRIVATE_KEY::"
+    }
+    error_message = "The license key and the GitHub App key come from provided_secret_arn, the rest from secret_arn."
+  }
+
+  assert {
+    condition = (
+      contains(jsondecode(aws_iam_role_policy.execution_secrets.policy).Statement[0].Resource, var.secret_arn) &&
+      contains(jsondecode(aws_iam_role_policy.execution_secrets.policy).Statement[0].Resource, var.provided_secret_arn)
+    )
+    error_message = "The execution role reads both secrets."
+  }
+}
+
+run "rejects_provided_secret_without_license_key" {
+  command = plan
+
+  variables {
+    provided_secret_arn       = "arn:aws:secretsmanager:us-east-1:111122223333:secret:acme/foxtrail-provided-AbCdEf"
+    provided_secret_env_names = ["FOXTRAIL_GITHUB_APP_PRIVATE_KEY"]
+    secret_env_names          = ["FOXTRAIL_DATABASE_URL", "FOXTRAIL_SESSION_SECRET"]
+  }
+
+  expect_failures = [var.secret_env_names]
+}
+
+run "rejects_key_in_both_secrets" {
+  command = plan
+
+  variables {
+    provided_secret_arn = "arn:aws:secretsmanager:us-east-1:111122223333:secret:acme/foxtrail-provided-AbCdEf"
+  }
+
+  expect_failures = [var.secret_env_names]
+}
+
+run "database_init" {
+  command = plan
+
+  variables {
+    database_init = true
+  }
+
+  assert {
+    condition = (
+      one([for c in jsondecode(aws_ecs_task_definition.foxtrail.container_definitions) : c if c.name == "database-init"]).image == "postgres:16.16" &&
+      !one([for c in jsondecode(aws_ecs_task_definition.foxtrail.container_definitions) : c if c.name == "database-init"]).essential
+    )
+    error_message = "database-init runs postgres:16.16 and is not essential."
+  }
+
+  assert {
+    condition = (
+      one([for e in one([for c in jsondecode(aws_ecs_task_definition.foxtrail.container_definitions) : c if c.name == "database-init"]).environment : e.value if e.name == "CREATE_SQL"]) ==
+      file("../../charts/foxtrail/files/database/create.sql")
+    )
+    error_message = "CREATE_SQL must be charts/foxtrail/files/database/create.sql."
+  }
+
+  assert {
+    condition = {
+      for s in one([for c in jsondecode(aws_ecs_task_definition.foxtrail.container_definitions) : c if c.name == "database-init"]).secrets : s.name => s.valueFrom
+      } == {
+      DATABASE_ADMIN_URL   = "${var.secret_arn}:DATABASE_ADMIN_URL::"
+      FOXTRAIL_DB_PASSWORD = "${var.secret_arn}:FOXTRAIL_DB_PASSWORD::"
+      DEVLAKE_DB_PASSWORD  = "${var.secret_arn}:DEVLAKE_DB_PASSWORD::"
+    }
+    error_message = "database-init reads DATABASE_ADMIN_URL, FOXTRAIL_DB_PASSWORD and DEVLAKE_DB_PASSWORD from secret_arn."
+  }
+
+  assert {
+    condition = strcontains(
+      join(" ", one([for c in jsondecode(aws_ecs_task_definition.foxtrail.container_definitions) : c if c.name == "database-init"]).command),
+      "psql \"$DATABASE_ADMIN_URL\" -v foxtrail_password=\"$FOXTRAIL_DB_PASSWORD\" -v devlake_password=\"$DEVLAKE_DB_PASSWORD\" -f -"
+    )
+    error_message = "database-init runs psql with the administrator's URL and the two role passwords."
+  }
+
+  assert {
+    condition = contains(
+      one([for c in jsondecode(aws_ecs_task_definition.foxtrail.container_definitions) : c if c.name == "foxtrail"]).dependsOn,
+      { containerName = "database-init", condition = "SUCCESS" }
+    )
+    error_message = "Foxtrail starts only after database-init succeeds."
+  }
+}
+
+run "rejects_database_init_with_admin_url_in_foxtrail" {
+  command = plan
+
+  variables {
+    database_init    = true
+    secret_env_names = ["FOXTRAIL_DATABASE_URL", "FOXTRAIL_SESSION_SECRET", "FOXTRAIL_LICENSE_KEY", "FOXTRAIL_GITHUB_APP_PRIVATE_KEY", "DATABASE_ADMIN_URL"]
+  }
+
+  expect_failures = [var.database_init]
 }

@@ -1,0 +1,21 @@
+# Copy to terraform.tfvars (git ignores it) and fill in. No secrets go here:
+# Terraform generates the passwords, and the license key and GitHub App key
+# go straight into AWS Secrets Manager (the put_secrets output).
+
+region = "us-east-1"
+size   = "small" # small (5 to 50 seats), medium (50 to 250), large (250 to 1,000)
+
+public_url          = "https://foxtrail.acme.example.com"
+github_app_id       = "123456"
+initial_admin_email = "platform-admin@acme.example.com"
+
+# If the host's domain is a Route 53 hosted zone in this account, uncomment:
+# Terraform then adds the certificate's validation record and the host's
+# record itself. Otherwise you add both at your DNS provider (README).
+# route53_zone_id = "Z0123456789ABCDEFGHIJ"
+
+# Uncomment to use your own VPC instead of a new one.
+# create_network     = false
+# vpc_id             = "vpc-0a1b2c3d4e5f60718"
+# private_subnet_ids = ["subnet-0a1b2c3d4e5f60718", "subnet-0f1e2d3c4b5a60718"]
+# public_subnet_ids  = ["subnet-0b1c2d3e4f5a60718", "subnet-0e1d2c3b4a5f60718"]
