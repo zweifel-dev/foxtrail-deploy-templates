@@ -15,4 +15,6 @@ To serve other machines over HTTPS, set `FOXTRAIL_HOST` and `FOXTRAIL_PUBLIC_URL
 
 Stop and start with `docker compose stop` and `docker compose start`. `docker compose down -v` deletes everything, the database included.
 
+Next, in Foxtrail: [connect GitHub, Jira and your other tools](https://foxtrail.tech/docs/administration/integrations), [give people access](https://foxtrail.tech/docs/administration/users-and-roles), and have each engineer [set up their AI tool](https://foxtrail.tech/docs/get-started/connect-claude-code).
+
 When you're ready for production, move to [EKS](eks.md) or [ECS](ecs.md). The trial's database isn't carried over.

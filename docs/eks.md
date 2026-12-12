@@ -20,4 +20,6 @@ Needs an AWS account and an EKS cluster. Run the commands from the root of this 
 
 Helm 3 and Helm 4 both work. To check your values before installing: `helm template foxtrail ./charts/foxtrail -f my-values.yaml`.
 
-Next: [send agent telemetry](agent-telemetry.md) if you want it, and read [Upgrades, health checks and backups](operations.md) before your first upgrade. Every setting is in the [Configuration reference](configuration.md); problems are in [Troubleshooting](troubleshooting.md).
+Next, in Foxtrail: [connect GitHub, Jira and your other tools](https://foxtrail.tech/docs/administration/integrations), [give people access](https://foxtrail.tech/docs/administration/users-and-roles), and have each engineer [set up their AI tool](https://foxtrail.tech/docs/get-started/connect-claude-code).
+
+Then [send agent telemetry](agent-telemetry.md) if you want it, and read [Upgrades, health checks and backups](operations.md) before your first upgrade. Every setting is in the [Configuration reference](configuration.md); problems are in [Troubleshooting](troubleshooting.md).
