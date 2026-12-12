@@ -1,0 +1,16 @@
+# Copy to terraform.tfvars and fill in. Every other input has a default
+# (variables.tf describes them all).
+
+# small (5 to 50 seats), medium (50 to 250) or large (250 to 1,000).
+size = "small"
+
+location = "eastus"
+
+# The address people use, your GitHub App's id and the first administrator.
+public_url          = "https://foxtrail.acme.example.com"
+github_app_id       = "123456"
+initial_admin_email = "platform-admin@acme.example.com"
+
+# false on the first apply. Put the two secrets (terraform output put_secrets),
+# then set true and apply again.
+secrets_ready = false

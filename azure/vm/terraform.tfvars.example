@@ -1,0 +1,15 @@
+# Copy to terraform.tfvars and fill in. Every other input has a default
+# (variables.tf describes them all).
+
+# small (5 to 50 seats) or medium (50 to 250). PostgreSQL runs on the VM for
+# small and in Azure Database for PostgreSQL for medium; set database =
+# "on_vm" or "managed" to choose yourself.
+size = "small"
+
+location = "eastus"
+
+# The address people use (an A record at the public_ip output), your GitHub
+# App's id and the first administrator.
+public_url          = "https://foxtrail.acme.example.com"
+github_app_id       = "123456"
+initial_admin_email = "platform-admin@acme.example.com"

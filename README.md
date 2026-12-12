@@ -14,6 +14,9 @@ Ready-made templates to run [Foxtrail](https://foxtrail.tech) yourself. Pick whe
 | One VM on Amazon EC2 | [aws/ec2-vm](aws/ec2-vm/) | An Ubuntu VM with Docker, a data disk with daily snapshots, an Elastic IP, Session Manager instead of SSH, optionally RDS for PostgreSQL 16 | small, medium |
 | Google Kubernetes Engine (Autopilot or Standard) | [gcp/gke](gcp/gke/) | Cloud SQL for PostgreSQL 16, a static IP, Secret Manager secrets, Helm values with a Google-managed certificate | small, medium, large |
 | One Compute Engine VM | [gcp/compute-engine-vm](gcp/compute-engine-vm/) | An Ubuntu VM with Docker, a data disk with daily snapshots, a static IP, Secret Manager secrets, optionally Cloud SQL | small, medium |
+| Azure Kubernetes Service (AKS) | [azure/aks](azure/aks/) | PostgreSQL 16 Flexible Server in the cluster's VNet, a Key Vault for the application routing certificate, Helm values | small, medium, large |
+| Azure Container Apps | [azure/container-apps](azure/container-apps/) | A Container Apps environment and VNet, an NFS file share for `/data`, PostgreSQL 16 Flexible Server, Key Vault with every generated secret | small, medium, large |
+| One Azure VM | [azure/vm](azure/vm/) | An Ubuntu VM with Docker, its data disk, a daily backup, a static IP, optionally PostgreSQL 16 Flexible Server | small, medium |
 | Just trying it on a laptop | [Try Foxtrail on one machine](docs/compose-trial.md) | The Compose trial | |
 | Not running it yourself | Hosted Foxtrail | Email support@foxtrail.tech | |
 
