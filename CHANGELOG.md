@@ -2,7 +2,9 @@
 
 One entry per release of this repository. The chart's `version` is the release number; the git tag is `v<version>`.
 
-## Unreleased
+## 0.2.0
+
+Tagged `v0.2.0`. The template catalog: generic, AWS, Google Cloud and Azure templates in three sizes.
 
 - **A catalog of templates.** The README opens with a "Pick a template" table. New templates: [generic/kubernetes](generic/kubernetes/) (any cluster; `setup.sh` creates the Secrets and can run PostgreSQL in the cluster) and [generic/docker-vm](generic/docker-vm/) (one Linux machine; `install.sh` installs Docker, generates every secret, puts Caddy in front and dumps the database nightly).
 - **Sizes.** The chart's new `size` value (`small`, `medium`, `large`) sets the requests, limits and `/data` size; see [SIZES.md](SIZES.md). `small` equals 0.1.0's defaults. `resources`, `devlake.resources` and `persistence.size` now default to empty and override the size part by part. Upgrading: values files that set them keep working.
@@ -18,6 +20,10 @@ One entry per release of this repository. The chart's `version` is the release n
 - The README is now a short overview with a "pick your path" table, and the guides are in `docs/`, one page each.
 - License keys: every installation starts with a 30-day trial, and plans are priced per seat. See [Getting a license key](docs/license-key.md).
 - Agent telemetry starts with the Foxtrail SDK, the simplest way to send it from agent frameworks.
+
+Tested with: Foxtrail image 0.2.0, Apache DevLake v1.0.3-beta18, OpenTelemetry Collector (contrib) 0.166.0, PostgreSQL 16.16, Caddy 2.11.9.
+
+Upgrading from 0.1.0: on EKS set `ingress.className: alb` (or `ingress.preset: aws-alb`); with the ECS module, change its source to `//modules/aws-ecs?ref=v0.2.0`. Everything else keeps its meaning and defaults.
 
 ## 0.1.0
 

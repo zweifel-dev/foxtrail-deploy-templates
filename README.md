@@ -58,7 +58,7 @@ For using Foxtrail once it runs, see [docs.foxtrail.tech](https://docs.foxtrail.
 
 | This repository | Foxtrail image | DevLake | Collector | PostgreSQL |
 | --- | --- | --- | --- | --- |
-| 0.1.0 | 0.2.0 | v1.0.3-beta18 | 0.166.0 | 16 |
+| 0.2.0 | 0.2.0 | v1.0.3-beta18 | 0.166.0 | 16 |
 
 - The chart's `version` is this repository's release; the git tag is `v<version>`. The chart's `appVersion` is the Foxtrail image tag it was tested with.
 - The Foxtrail image is `ghcr.io/zweifel-dev/foxtrail`. Pin a version tag, such as `0.2.0`, in production. The `main` tag follows the newest build and is not for production.
