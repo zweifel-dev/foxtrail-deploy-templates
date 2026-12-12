@@ -1,20 +1,22 @@
 # Try Foxtrail on one machine
 
-A trial on one machine with Docker Compose, from the `compose` folder. You still need a GitHub App ([Prerequisites](prerequisites.md#github-app)) and a [license key](license-key.md). It is not a production install: everything runs on that one machine, with its own database and no backups.
+A Docker Compose trial from the `compose` folder. Not for production: one machine, its own database, no backups. You need Docker, a [GitHub App](prerequisites.md#github-app) and a [license key](license-key.md).
 
-```sh
-cd compose
-cp .env.example .env              # then replace every value
-# put github-app.pem and license.key in secrets/ (see secrets/README.md)
-docker compose up -d --wait
-```
+1. Copy the settings and replace every value:
 
-Open http://localhost:8000. Foxtrail is published on this machine only (`127.0.0.1:8000`).
+   ```sh
+   cd compose
+   cp .env.example .env
+   ```
 
-To serve other machines over HTTPS, set `FOXTRAIL_HOST` and `FOXTRAIL_PUBLIC_URL=https://<FOXTRAIL_HOST>` in `.env` and add the `https` profile: `docker compose --profile https up -d`. Caddy gets a Let's Encrypt certificate when the name resolves to this machine and ports 80 and 443 are reachable from the internet; set `FOXTRAIL_TLS=internal` to use Caddy's own certificate authority for a private name instead.
+2. Put `github-app.pem` and `license.key` in `compose/secrets/`.
+3. Run `docker compose up -d --wait`.
+4. Open http://localhost:8000 and sign in as the initial administrator. Only this machine can reach it.
 
-Stop and start with `docker compose stop` and `docker compose start`. `docker compose down -v` deletes everything, the database included.
+To serve other machines over HTTPS, set `FOXTRAIL_HOST` and `FOXTRAIL_PUBLIC_URL=https://<FOXTRAIL_HOST>` in `.env`, then run `docker compose --profile https up -d`. Caddy gets a Let's Encrypt certificate if the name resolves to this machine and ports 80 and 443 are open to the internet. For a private name, set `FOXTRAIL_TLS=internal`.
+
+`docker compose stop` and `start` stop and start it. `docker compose down -v` deletes everything, the database included.
 
 Next, in Foxtrail: [connect GitHub, Jira and your other tools](https://foxtrail.tech/docs/administration/integrations), [give people access](https://foxtrail.tech/docs/administration/users-and-roles), and have each engineer [set up their AI tool](https://foxtrail.tech/docs/get-started/connect-claude-code).
 
-When you're ready for production, move to [EKS](eks.md) or [ECS](ecs.md). The trial's database isn't carried over.
+When you're ready for production, [install on Kubernetes](kubernetes.md) or [run the containers](containers.md). The trial's database isn't carried over.

@@ -1,18 +1,16 @@
 # What runs
 
-The parts of a Foxtrail installation, how they connect, and the sizes the templates start from.
-
 ```text
                  people, MCP clients, GitHub webhooks
                                  |
                                  v  HTTPS 443
                      +-----------------------+
-                     |   load balancer       |   ALB (EKS: Ingress; ECS: the module's)
-                     |   or Caddy (trial)    |   health check GET /healthz
+                     |  load balancer,       |   health check GET /healthz
+                     |  ingress or Caddy     |
                      +-----------+-----------+
                                  |  HTTP 8000
    +-----------------------------v------------------------------+
-   |  Foxtrail pod (EKS) or task (ECS): one copy                 |
+   |  Foxtrail pod or task: one copy                             |
    |                                                             |
    |   foxtrail   migrates the database, then serves on 8000     |
    |      |                                                      |
@@ -20,13 +18,13 @@ The parts of a Foxtrail installation, how they connect, and the sizes the templa
    |      v                                                      |
    |   zoekt      code search over the index                     |
    |                                                             |
-   |   both run as uid 1000 and share /data (EBS or EFS)         |
+   |   both run as uid 1000 and share the /data volume           |
    +------+------------------------------+-----------------------+
           |                              |
           | HTTP 8080 (inside only)      | PostgreSQL 5432, TLS
           v                              v
    +--------------+              +------------------------------+
-   |  DevLake     |------------->|  your PostgreSQL 16 (RDS)    |
+   |  DevLake     |------------->|  your PostgreSQL 16          |
    |  one copy    |  schema      |  database foxtrail           |
    +--------------+  devlake     +------------------------------+
 
@@ -38,22 +36,22 @@ The parts of a Foxtrail installation, how they connect, and the sizes the templa
 | --- | --- | --- | --- |
 | `foxtrail` | `ghcr.io/zweifel-dev/foxtrail` | 8000 | The load balancer; the Collector through the public address |
 | `zoekt` | the same image, running `zoekt-webserver` | 6070 on 127.0.0.1 | Only `foxtrail`, inside the same pod or task |
-| `devlake` | `apache/devlake:v1.0.3-beta18` | 8080 | Only `foxtrail` (a ClusterIP Service on EKS, a Cloud Map name on ECS). Never the load balancer: DevLake's API has no authentication |
+| `devlake` | `apache/devlake:v1.0.3-beta18` | 8080 | Only `foxtrail`, on an internal address. Never the load balancer: DevLake's API has no authentication |
 | `collector` (optional) | `otel/opentelemetry-collector-contrib:0.166.0` | 4317 (gRPC), 4318 (HTTP) | Your coding agents |
-| PostgreSQL | yours (RDS for PostgreSQL 16 recommended) | 5432 | `foxtrail` and `devlake` |
+| PostgreSQL | yours, version 16 | 5432 | `foxtrail` and `devlake` |
 
-The Foxtrail image is `linux/amd64` only. The chart schedules it on amd64 nodes and the ECS task asks for `X86_64`.
+The Foxtrail image is `linux/amd64` only.
 
 ## Sizing
 
-The templates start from the requests and sizes below. They are starting points, not measurements: watch memory and disk during the first full sync of your repositories, which is the busiest time, and raise them if you need to.
+The chart's starting values. Watch memory and disk during the first full sync, the busiest time, and raise them as needed.
 
-| Part | EKS chart (`resources`, `persistence`) | ECS module |
-| --- | --- | --- |
-| `foxtrail` | 1 CPU and 4 GiB requested, memory limit 16 GiB | 2 vCPU and 8 GiB for the task (`foxtrail_cpu`, `foxtrail_memory`), shared with zoekt |
-| `zoekt` | 0.25 CPU and 1 GiB requested, memory limit 4 GiB | 1 GiB reserved inside the task (`zoekt_memory_reservation`) |
-| `devlake` | 0.5 CPU and 1 GiB requested, memory limit 4 GiB | 0.5 vCPU and 2 GiB (`devlake_cpu`, `devlake_memory`) |
-| `collector` (optional) | 0.1 CPU and 256 MiB requested, memory limit 512 MiB | 0.25 vCPU and 512 MiB (`collector_cpu`, `collector_memory`) |
-| `/data` (git mirrors and the search index) | 100 GiB EBS volume (`persistence.size`) | EFS, which grows as needed |
+| Part | Requested | Memory limit | Chart value |
+| --- | --- | --- | --- |
+| `foxtrail` | 1 CPU, 4 GiB | 16 GiB | `resources.foxtrail` |
+| `zoekt` | 0.25 CPU, 1 GiB | 4 GiB | `resources.zoekt` |
+| `devlake` | 0.5 CPU, 1 GiB | 4 GiB | `devlake.resources` |
+| `collector` (optional) | 0.1 CPU, 256 MiB | 512 MiB | `collector.resources` |
+| `/data` (git mirrors and search index) | 100 GiB | | `persistence.size` |
 
-`/data` holds a mirror of every repository Foxtrail indexes plus the index built from them, so it grows with the size of your repositories. The PostgreSQL database holds Foxtrail's and DevLake's data; the templates don't create or size it ([Database setup](database.md)).
+For a large estate, plan on about 4 vCPU and 16 GiB for Foxtrail and 200 GiB for `/data`, which grows with your repositories. The templates don't size the database.

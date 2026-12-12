@@ -1,36 +1,56 @@
 # Troubleshooting
 
-Start with the `foxtrail` container's log: `kubectl logs -n foxtrail deploy/foxtrail -c foxtrail` on EKS, the `/ecs/<name>/foxtrail` log group on ECS, `docker compose logs app` in the trial.
+Start with the `foxtrail` container's log:
 
-**A list of configuration errors at start.** Foxtrail checks every setting at once and stops with `Invalid Foxtrail configuration:` followed by one line per problem. Fix them all and start again. On ECS, a task that stops with `ResourceInitializationError` and a secrets message means the secret lacks a key that `secret_env_names` names.
+```sh
+kubectl logs -n foxtrail deploy/foxtrail -c foxtrail   # Helm chart
+docker compose logs app                                # Compose trial
+```
 
-**A failed migration.** The container stops before serving and the log ends with Liquibase's error. On EKS the pod restarts; on ECS the deployment fails and the previous task keeps running. Check that `FOXTRAIL_DATABASE_URL` reaches the database and that `foxtrail` owns database `foxtrail` ([Database setup](database.md)). If you need to roll back, follow [Upgrading and rolling back](operations.md#upgrading-and-rolling-back).
+## Foxtrail doesn't start
 
-**"Bad Host header."** (400) The host name in the browser is not the one in `FOXTRAIL_PUBLIC_URL`. Use the public address, set `FOXTRAIL_ALTERNATE_HOST` for one second name, and make sure nothing in front of Foxtrail rewrites the `Host` header.
+**`Invalid Foxtrail configuration:` and a list.** One line per problem. Fix them all and start again ([Configuration reference](configuration.md)).
 
-**`/healthz` answers 503 with `"check": "database"`.** Foxtrail cannot reach PostgreSQL: check the database's security group (the ECS module can add the rule with `database_security_group_id`), the password in the URL, and that the database accepts TLS.
+**A failed migration.** The log ends with Liquibase's error. Check that `FOXTRAIL_DATABASE_URL` reaches the database and that `foxtrail` owns database `foxtrail` ([Database setup](database.md)). To go back, see [Roll back](operations.md#roll-back).
 
-**`/healthz` answers 503 with `"check": "zoekt"`.** The zoekt container is not running or not answering yet; see its log (`-c zoekt` on EKS, stream prefix `zoekt` on ECS). zoekt loads every index file at start, which takes a while on a large index.
+**Liveness probe gets 404 on `/livez`.** The image predates `/livez`. Use the tag this repository names, or set `probes.livenessPath: /healthz`.
 
-**Liveness probe fails with 404 on `/livez`.** The image is older than the first release with `/livez`. Use the image tag this repository names, or set `probes.livenessPath: /healthz` (EKS) or `liveness_path = "/healthz"` (ECS) until you upgrade.
+**Permission denied on `/data`.** `/data` must be owned by uid and gid 1000. The chart's `fsGroup` handles a new volume; an existing claim or a bind mount may need `chown -R 1000:1000`.
 
-**Permission denied on `/data`.** Both containers run as uid and gid 1000 and need to own `/data`. On EKS the pod's `fsGroup: 1000` takes care of a new EBS volume; an existing claim (`persistence.existingClaim`) from elsewhere may need its files given to 1000:1000. On ECS the module's access point does it. In the trial, a bind mount you put in place of the named volume must be owned by 1000:1000.
+## Health checks fail
 
-**DevLake cannot reach the database.** DevLake's log shows connection or permission errors. Check `DB_URL`: `sslmode=require` for RDS, `search_path=devlake` present, the role `foxtrail_devlake` with its own password (URL-encoded if it is not hex), and the database security group admitting DevLake.
+**`/healthz` answers 503 with `"check": "database"`.** Check the database's firewall rules, the password in the URL, and that the database accepts TLS.
 
-**The Test button for a delivery tool cannot reach DevLake.** Foxtrail reaches DevLake at `FOXTRAIL_DEVLAKE_URL`. Check that the DevLake pod or task is running and healthy; on EKS with `networkPolicy.enabled`, that the policy admits the Foxtrail pod; on ECS, that the VPC has DNS resolution and DNS host names on (Cloud Map needs them).
+**`/healthz` answers 503 with `"check": "zoekt"`.** zoekt isn't running or is still loading the index, which takes a while when it's large. See its log (`-c zoekt`).
 
-**DevLake's tool tokens cannot be read after `ENCRYPTION_SECRET` changed.** Put the old value back. If it is lost, enter each tool's token again on Integrations.
+**"Bad Host header" (400).** The host name isn't the one in `FOXTRAIL_PUBLIC_URL`. Use the public address, set `FOXTRAIL_ALTERNATE_HOST` for a second name, and check that nothing in front rewrites `Host`.
 
-**Microsoft sign-in says the redirect URI does not match.** The Entra app registration's redirect URI must be exactly `<FOXTRAIL_PUBLIC_URL>/auth/callback`, with the same scheme and host name as the public address.
+## DevLake
 
-**GitHub webhooks do not arrive.** With an internal load balancer GitHub cannot reach Foxtrail; repositories refresh on the schedule instead. With an internet-facing one, check the App's Recent Deliveries: 401 "refused: the signature is not the App's" means `FOXTRAIL_GITHUB_WEBHOOK_SECRET` differs from the App's webhook secret; deliveries acknowledged with nothing happening mean the secret is unset.
+**DevLake can't reach the database.** Check `DB_URL`: `sslmode=require`, `search_path=devlake`, the role `foxtrail_devlake` with its own password (URL-encoded if not hex), and firewall rules.
 
-**The license check-in fails.** Settings > License shows the last check-in and why it failed. Foxtrail needs outbound HTTPS to the check-in address inside the key, from the Foxtrail container; set `HTTPS_PROXY` if your network requires a proxy. A failed check-in changes nothing at once; Foxtrail retries and warns administrators well before it matters.
+**A delivery tool's Test button can't reach DevLake.** Check that DevLake is healthy at `FOXTRAIL_DEVLAKE_URL`, and with `networkPolicy.enabled` that the policy admits the Foxtrail pod.
+
+**Tool tokens can't be read after `ENCRYPTION_SECRET` changed.** Put the old value back, or enter each token again on **Integrations**.
+
+## Sign-in and GitHub
+
+**Microsoft sign-in: redirect URI doesn't match.** The Entra app's redirect URI must be exactly `<FOXTRAIL_PUBLIC_URL>/auth/callback`.
+
+**GitHub webhooks don't arrive.** If GitHub can't reach Foxtrail, repositories refresh on the schedule. Otherwise check the App's **Recent Deliveries**:
+
+- 401 "refused: the signature is not the App's": `FOXTRAIL_GITHUB_WEBHOOK_SECRET` differs from the App's webhook secret.
+- Acknowledged with nothing happening: the secret is unset.
+
+## License check-in
+
+**The check-in fails.** **Settings > License** shows why. Foxtrail needs outbound HTTPS to the address inside the key; set `HTTPS_PROXY` if you use a proxy. One failure changes nothing: Foxtrail retries and warns administrators well before it matters.
+
+## Collector
 
 **The Collector logs errors from Foxtrail.**
 
-- 401: the ingestion token is missing or wrong. Create a new one on Integrations > Agent telemetry and update `FOXTRAIL_OTEL_TOKEN`.
-- 404: agent telemetry is switched off for the organization; switch it on on Integrations > Agent telemetry. A 404 for every path can also mean `FOXTRAIL_PUBLIC_URL` has a path or a trailing slash.
+- 401: the ingestion token is missing or wrong. Create a new one on **Integrations > Agent telemetry** and update `FOXTRAIL_OTEL_TOKEN`.
+- 404: agent telemetry is off for the organization; turn it on on **Integrations > Agent telemetry**. A 404 for every path can also mean `FOXTRAIL_PUBLIC_URL` has a path or a trailing slash.
 - 413: a request was over 5 MB after decompression. Lower `send_batch_max_size` of the `batch` processor.
 - 415: the request was neither protobuf nor JSON. Keep `encoding: proto` on the `otlphttp/foxtrail` exporter.

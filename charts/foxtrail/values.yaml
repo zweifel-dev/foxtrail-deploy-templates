@@ -1,7 +1,7 @@
 # Values for the Foxtrail chart. Every setting Foxtrail reads is named after
 # its environment variable in the comments. Secrets are never set here: the
 # chart reads them from existing Kubernetes Secrets whose keys are named
-# exactly as the variables (see examples/eks/secrets.md).
+# exactly as the variables (see docs/kubernetes.md).
 
 # FOXTRAIL_PUBLIC_URL. The https:// address people and MCP clients use. Also
 # the OAuth issuer and the host Foxtrail accepts. Required.
@@ -108,21 +108,28 @@ persistence:
   # /data holds the git mirrors and the search index. Starting point: Foxtrail's
   # guide suggests about 200 GiB for a large estate.
   size: 100Gi
-  # Empty: the cluster's default StorageClass. See examples/eks/storageclass-gp3.yaml.
+  # Empty: the cluster's default StorageClass. Must support ReadWriteOnce.
   storageClass: ""
   # Use an existing PersistentVolumeClaim instead of creating one.
   existingClaim: ""
 
 ingress:
   enabled: true
-  className: alb
+  # Your cluster's ingress class, such as nginx or traefik. Empty: the
+  # cluster's default class.
+  className: ""
+  # Extra annotations, for example cert-manager's cluster-issuer.
+  annotations: {}
+  # The Secret with the TLS certificate for publicUrl's host. Empty: TLS ends
+  # in front of the ingress (a load balancer or the ingress class's own setup).
+  tlsSecretName: ""
+  # Only with className: alb (the AWS Load Balancer Controller), which gets
+  # its annotations from these two:
   # internal, or internet-facing. With internal, GitHub cannot deliver
   # webhooks; repositories refresh on the schedule instead.
   scheme: internal
-  # ACM certificate for publicUrl's host. Required when enabled.
+  # ACM certificate for publicUrl's host. Required with className: alb.
   certificateArn: ""
-  # Merged over the chart's AWS Load Balancer Controller annotations.
-  annotations: {}
 
 devlake:
   image:
