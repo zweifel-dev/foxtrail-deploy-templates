@@ -2,7 +2,7 @@
 # its zoekt search sidecar, sharing /data on EFS.
 
 locals {
-  # Plain settings (the README's configuration table). Optional ones are
+  # Plain settings (docs/configuration.md). Optional ones are
   # passed only when set.
   foxtrail_environment = merge(
     {
@@ -152,7 +152,7 @@ resource "aws_ecs_service" "foxtrail" {
   health_check_grace_period_seconds  = var.health_check_grace_seconds
 
   # Stops a failing deployment, but never rolls back by itself: rolling back
-  # onto a database the new version migrated is what the README warns about.
+  # onto a database the new version migrated is what docs/operations.md warns about.
   deployment_circuit_breaker {
     enable   = true
     rollback = false
