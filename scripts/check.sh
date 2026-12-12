@@ -6,9 +6,9 @@
 #
 #   1. public-repository hygiene           scripts/check-public.sh
 #   2. version agreement                   scripts/check-versions.sh
-#   3. shellcheck                          scripts/*.sh compose/*.sh generic/*/*.sh aws/*/*.sh
+#   3. shellcheck                          scripts/*.sh compose/*.sh generic/*/*.sh aws/*/*.sh gcp/*/*.sh
 #   4. helm lint --strict and helm template | kubeconform -strict
-#      (Helm 3 and 4, every aws/eks/values*.yaml, generic/kubernetes/
+#      (Helm 3 and 4, every aws/eks/values*.yaml, gcp/gke/values.yaml, generic/kubernetes/
 #      values.yaml and test/presets/*.yaml, each schema version), and
 #      kubeconform on generic/kubernetes/postgres.yaml
 #   5. values schema: publicUrl rules
@@ -29,14 +29,14 @@ scripts/check-public.sh
 scripts/check-versions.sh
 
 step "shellcheck"
-run_tool SHELLCHECK -x scripts/*.sh compose/*.sh generic/*/*.sh aws/*/*.sh
-echo "  ok: scripts/*.sh compose/*.sh generic/*/*.sh aws/*/*.sh"
+run_tool SHELLCHECK -x scripts/*.sh compose/*.sh generic/*/*.sh aws/*/*.sh gcp/*/*.sh
+echo "  ok: scripts/*.sh compose/*.sh generic/*/*.sh aws/*/*.sh gcp/*/*.sh"
 
 read -r -a schema_versions <<<"$(tool_version K8S_SCHEMA_VERSIONS)"
 # GKE's own kinds have no schema in kubeconform's catalog.
 skip_kinds=ManagedCertificate,FrontendConfig
 for helm in HELM3 HELM4; do
-  for values in aws/eks/values*.yaml generic/kubernetes/values.yaml test/presets/*.yaml; do
+  for values in aws/eks/values*.yaml gcp/gke/values.yaml generic/kubernetes/values.yaml test/presets/*.yaml; do
     step "$helm: lint and kubeconform: $values"
     run_tool "$helm" lint --strict charts/foxtrail -f "$values"
     for version in "${schema_versions[@]}"; do

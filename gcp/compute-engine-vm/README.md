@@ -71,7 +71,7 @@ Add an A record for your host at the `public_ip` output. Caddy gets the certific
 
 ## 5. Sign in
 
-Open your address and sign in as `initial_admin_email` with the one-time password from `terraform output -raw initial_admin_password`. Then, in Foxtrail: [connect GitHub, Jira and your other tools](https://foxtrail.tech/docs/administration/integrations) and [give people access](https://foxtrail.tech/docs/administration/users-and-roles).
+Open your address and sign in as `initial_admin_email` with the one-time password from `terraform output -raw initial_admin_password`. Then, in Foxtrail: [connect GitHub, Jira and your other tools](https://docs.foxtrail.tech/administration/integrations) and [give people access](https://docs.foxtrail.tech/administration/users-and-roles).
 
 Day-to-day commands on the VM (`sudo foxtrail-compose ps`, `logs app`) are in [generic/docker-vm](../../generic/docker-vm/README.md#day-to-day).
 
