@@ -1,0 +1,9 @@
+# Render test: the old way to pick the AWS controller, className alb.
+publicUrl: https://foxtrail.acme.example.com
+github:
+  appId: "123456"
+initialAdmin:
+  email: platform-admin@acme.example.com
+ingress:
+  className: alb
+  certificateArn: arn:aws:acm:us-east-1:111122223333:certificate/1a2b3c4d-aaaa-bbbb-cccc-0a1b2c3d4e5f

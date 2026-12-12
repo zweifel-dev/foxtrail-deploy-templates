@@ -1,0 +1,11 @@
+# Render test: GKE, internet-facing, Google-managed certificate.
+publicUrl: https://foxtrail.acme.example.com
+github:
+  appId: "123456"
+initialAdmin:
+  email: platform-admin@acme.example.com
+ingress:
+  preset: gke
+  scheme: internet-facing
+  gke:
+    staticIpName: foxtrail-ip

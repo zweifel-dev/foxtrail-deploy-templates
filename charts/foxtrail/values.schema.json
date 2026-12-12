@@ -104,20 +104,51 @@
         "existingClaim": {"type": "string"}
       }
     },
+    "size": {
+      "description": "small, medium or large: CPU, memory and /data size (SIZES.md).",
+      "enum": ["small", "medium", "large"]
+    },
+    "resources": {
+      "type": "object",
+      "properties": {
+        "foxtrail": {"type": "object"},
+        "zoekt": {"type": "object"}
+      }
+    },
     "ingress": {
       "type": "object",
       "properties": {
         "enabled": {"type": "boolean"},
         "className": {"type": "string"},
         "tlsSecretName": {"type": "string"},
+        "annotations": {"type": "object"},
+        "preset": {"enum": ["", "aws-alb", "gke", "azure-app-routing"]},
         "scheme": {"enum": ["internal", "internet-facing"]},
         "certificateArn": {"type": "string"},
-        "annotations": {"type": "object"}
+        "gke": {
+          "type": "object",
+          "properties": {
+            "managedCertificate": {"type": "boolean"},
+            "staticIpName": {"type": "string"}
+          }
+        },
+        "azure": {
+          "type": "object",
+          "properties": {
+            "keyVaultCertificateUri": {"type": "string", "pattern": "^(https://[^/]+/(certificates|secrets)/.+)?$"}
+          }
+        }
       },
-      "if": {"properties": {"enabled": {"const": true}, "className": {"const": "alb"}}, "required": ["enabled", "className"]},
-      "then": {
-        "properties": {"certificateArn": {"type": "string", "pattern": "^arn:aws[a-z-]*:acm:"}}
-      }
+      "allOf": [
+        {
+          "if": {"properties": {"enabled": {"const": true}, "className": {"const": "alb"}}, "required": ["enabled", "className"]},
+          "then": {"properties": {"certificateArn": {"type": "string", "pattern": "^arn:aws[a-z-]*:acm:"}}}
+        },
+        {
+          "if": {"properties": {"enabled": {"const": true}, "preset": {"const": "aws-alb"}}, "required": ["enabled", "preset"]},
+          "then": {"properties": {"certificateArn": {"type": "string", "pattern": "^arn:aws[a-z-]*:acm:"}}}
+        }
+      ]
     },
     "devlake": {
       "type": "object",

@@ -103,7 +103,7 @@ spec:
             timeoutSeconds: 5
             failureThreshold: 3
           resources:
-            {{- toYaml .Values.resources.foxtrail | nindent 12 }}
+            {{- include "foxtrail.resources" (dict "ctx" . "part" "foxtrail" "override" .Values.resources.foxtrail) | nindent 12 }}
         - name: zoekt
           image: {{ include "foxtrail.image" . | quote }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
@@ -138,7 +138,7 @@ spec:
             timeoutSeconds: 5
             failureThreshold: 3
           resources:
-            {{- toYaml .Values.resources.zoekt | nindent 12 }}
+            {{- include "foxtrail.resources" (dict "ctx" . "part" "zoekt" "override" .Values.resources.zoekt) | nindent 12 }}
       volumes:
         - name: data
           persistentVolumeClaim:

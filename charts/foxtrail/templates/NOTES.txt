@@ -9,11 +9,17 @@ key in Secret "{{ .Values.secrets.name }}" is missing or wrong.
 
 {{- if .Values.ingress.enabled }}
 
-The Ingress address can take a few minutes{{ if eq .Values.ingress.className "alb" }} (an {{ .Values.ingress.scheme }} load balancer){{ end }}. Find it with:
+{{- $preset := include "foxtrail.ingressPreset" . }}
+The Ingress address can take a few minutes{{ if has $preset (list "aws-alb" "gke") }} (an {{ .Values.ingress.scheme }} load balancer){{ end }}. Find it with:
 
   kubectl get ingress -n {{ .Release.Namespace }} {{ include "foxtrail.fullname" . }}
 
 Point a DNS record for {{ include "foxtrail.publicHost" . }} at it.
+{{- if include "foxtrail.gkeManagedCertificate" . }}
+The Google-managed certificate turns Active up to an hour after that:
+
+  kubectl get managedcertificate -n {{ .Release.Namespace }} {{ include "foxtrail.fullname" . }}
+{{- end }}
 {{- end }}
 
 Sign in as {{ .Values.initialAdmin.email }}{{ if eq .Values.auth.mode "password" }} with the one-time password from FOXTRAIL_INITIAL_ADMIN_PASSWORD{{ end }}.

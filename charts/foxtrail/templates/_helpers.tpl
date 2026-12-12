@@ -149,3 +149,72 @@ seccompProfile:
 app.kubernetes.io/version: {{ .ctx.Chart.AppVersion | quote }}
 helm.sh/chart: {{ printf "%s-%s" .ctx.Chart.Name .ctx.Chart.Version | replace "+" "_" }}
 {{- end -}}
+
+{{/*
+Sizes: the requests, limits and /data size each size starts from. SIZES.md
+at the top of the repository has the same table. Values the user sets under
+resources, devlake.resources and persistence.size win, part by part.
+*/}}
+{{- define "foxtrail.sizes" -}}
+small:
+  foxtrail: {requests: {cpu: "1", memory: 4Gi}, limits: {memory: 16Gi}}
+  zoekt: {requests: {cpu: 250m, memory: 1Gi}, limits: {memory: 4Gi}}
+  devlake: {requests: {cpu: 500m, memory: 1Gi}, limits: {memory: 4Gi}}
+  data: 100Gi
+medium:
+  foxtrail: {requests: {cpu: "3", memory: 12Gi}, limits: {memory: 24Gi}}
+  zoekt: {requests: {cpu: "1", memory: 4Gi}, limits: {memory: 8Gi}}
+  devlake: {requests: {cpu: "1", memory: 4Gi}, limits: {memory: 8Gi}}
+  data: 250Gi
+large:
+  foxtrail: {requests: {cpu: "6", memory: 24Gi}, limits: {memory: 48Gi}}
+  zoekt: {requests: {cpu: "2", memory: 8Gi}, limits: {memory: 16Gi}}
+  devlake: {requests: {cpu: "2", memory: 8Gi}, limits: {memory: 16Gi}}
+  data: 500Gi
+{{- end -}}
+
+{{/* The size's row. */}}
+{{- define "foxtrail.sizeRow" -}}
+{{- $sizes := include "foxtrail.sizes" . | fromYaml -}}
+{{- toYaml (get $sizes (default "small" .Values.size)) -}}
+{{- end -}}
+
+{{/* Resources for one part; call with (dict "ctx" . "part" "foxtrail" "override" .Values.resources.foxtrail). */}}
+{{- define "foxtrail.resources" -}}
+{{- $row := include "foxtrail.sizeRow" .ctx | fromYaml -}}
+{{- toYaml (mergeOverwrite (deepCopy (get $row .part)) (deepCopy (default dict .override))) -}}
+{{- end -}}
+
+{{/* The /data size. */}}
+{{- define "foxtrail.dataSize" -}}
+{{- $row := include "foxtrail.sizeRow" . | fromYaml -}}
+{{- default (get $row "data") .Values.persistence.size -}}
+{{- end -}}
+
+{{/* The ingress preset in effect: className alb means aws-alb. */}}
+{{- define "foxtrail.ingressPreset" -}}
+{{- $i := .Values.ingress -}}
+{{- if $i.preset -}}
+{{- $i.preset -}}
+{{- else if eq $i.className "alb" -}}
+aws-alb
+{{- end -}}
+{{- end -}}
+
+{{/* The TLS Secret name the Ingress uses, or empty. */}}
+{{- define "foxtrail.tlsSecretName" -}}
+{{- $i := .Values.ingress -}}
+{{- if and (eq (include "foxtrail.ingressPreset" .) "azure-app-routing") $i.azure.keyVaultCertificateUri -}}
+{{- printf "keyvault-%s" (include "foxtrail.fullname" .) -}}
+{{- else -}}
+{{- $i.tlsSecretName -}}
+{{- end -}}
+{{- end -}}
+
+{{/* gke: whether the chart makes a ManagedCertificate. */}}
+{{- define "foxtrail.gkeManagedCertificate" -}}
+{{- $i := .Values.ingress -}}
+{{- if and $i.enabled (eq (include "foxtrail.ingressPreset" .) "gke") (eq $i.scheme "internet-facing") $i.gke.managedCertificate (not $i.tlsSecretName) -}}
+true
+{{- end -}}
+{{- end -}}

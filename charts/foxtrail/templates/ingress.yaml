@@ -1,22 +1,48 @@
 {{- if .Values.ingress.enabled }}
-{{- $annotations := .Values.ingress.annotations | default dict }}
-{{- if eq .Values.ingress.className "alb" }}
-{{- $alb := dict
-  "alb.ingress.kubernetes.io/scheme" .Values.ingress.scheme
+{{- $i := .Values.ingress -}}
+{{- $name := include "foxtrail.fullname" . -}}
+{{- $preset := include "foxtrail.ingressPreset" . -}}
+{{- $className := $i.className -}}
+{{- $defaults := dict -}}
+{{- if eq $preset "aws-alb" }}
+{{- $className = default "alb" $className -}}
+{{- $defaults = dict
+  "alb.ingress.kubernetes.io/scheme" $i.scheme
   "alb.ingress.kubernetes.io/target-type" "ip"
   "alb.ingress.kubernetes.io/listen-ports" "[{\"HTTP\":80},{\"HTTPS\":443}]"
   "alb.ingress.kubernetes.io/ssl-redirect" "443"
-  "alb.ingress.kubernetes.io/certificate-arn" .Values.ingress.certificateArn
+  "alb.ingress.kubernetes.io/certificate-arn" $i.certificateArn
   "alb.ingress.kubernetes.io/ssl-policy" "ELBSecurityPolicy-TLS13-1-2-2021-06"
   "alb.ingress.kubernetes.io/healthcheck-path" "/healthz"
   "alb.ingress.kubernetes.io/success-codes" "200"
 -}}
-{{- $annotations = mergeOverwrite $alb $annotations }}
+{{- else if eq $preset "gke" }}
+{{- /* GKE Ingress reads its class from this annotation, not ingressClassName.
+       Its health check follows the pod's readiness probe (GET /healthz). */ -}}
+{{- $className = "" -}}
+{{- $internal := eq $i.scheme "internal" -}}
+{{- $_ := set $defaults "kubernetes.io/ingress.class" (ternary "gce-internal" "gce" $internal) -}}
+{{- if include "foxtrail.gkeManagedCertificate" . }}
+{{- $_ := set $defaults "networking.gke.io/managed-certificates" $name -}}
+{{- $_ := set $defaults "networking.gke.io/v1beta1.FrontendConfig" $name -}}
 {{- end }}
+{{- if $internal }}
+{{- $_ := set $defaults "kubernetes.io/ingress.allow-http" "false" -}}
+{{- end }}
+{{- with $i.gke.staticIpName }}
+{{- $_ := set $defaults (ternary "kubernetes.io/ingress.regional-static-ip-name" "kubernetes.io/ingress.global-static-ip-name" $internal) . -}}
+{{- end }}
+{{- else if eq $preset "azure-app-routing" }}
+{{- $className = default "webapprouting.kubernetes.azure.com" $className -}}
+{{- with $i.azure.keyVaultCertificateUri }}
+{{- $_ := set $defaults "kubernetes.azure.com/tls-cert-keyvault-uri" . -}}
+{{- end }}
+{{- end }}
+{{- $annotations := mergeOverwrite $defaults (deepCopy (default dict $i.annotations)) }}
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
-  name: {{ include "foxtrail.fullname" . }}
+  name: {{ $name }}
   labels:
     {{- include "foxtrail.labels" . | nindent 4 }}
   {{- with $annotations }}
@@ -26,10 +52,10 @@ metadata:
     {{- toYaml . | nindent 4 }}
   {{- end }}
 spec:
-  {{- with .Values.ingress.className }}
+  {{- with $className }}
   ingressClassName: {{ . }}
   {{- end }}
-  {{- with .Values.ingress.tlsSecretName }}
+  {{- with include "foxtrail.tlsSecretName" . }}
   tls:
     - hosts:
         - {{ include "foxtrail.publicHost" $ | quote }}
@@ -43,7 +69,32 @@ spec:
             pathType: Prefix
             backend:
               service:
-                name: {{ include "foxtrail.fullname" . }}
+                name: {{ $name }}
                 port:
                   name: http
+{{- if include "foxtrail.gkeManagedCertificate" . }}
+---
+# A Google-managed certificate for publicUrl's host. It turns Active once the
+# host's DNS record points at the Ingress's address (up to an hour).
+apiVersion: networking.gke.io/v1
+kind: ManagedCertificate
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "foxtrail.labels" . | nindent 4 }}
+spec:
+  domains:
+    - {{ include "foxtrail.publicHost" . | quote }}
+---
+# Sends plain HTTP to HTTPS.
+apiVersion: networking.gke.io/v1beta1
+kind: FrontendConfig
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "foxtrail.labels" . | nindent 4 }}
+spec:
+  redirectToHttps:
+    enabled: true
+{{- end }}
 {{- end }}

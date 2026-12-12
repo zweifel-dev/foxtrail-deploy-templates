@@ -145,6 +145,61 @@ for config in foxtrail datadog newrelic; do
     "$(run_tool YQ -N 'select(.kind == "ConfigMap") | .data."config.yaml"' "$rendered" | head -c -1 | sha256sum | cut -d' ' -f1)"
 done
 
+step "render assertions: size sets requests, limits and /data; values override part by part"
+size_line() {
+  run_tool YQ -N '
+    (select(.kind == "Deployment") | .spec.template.spec.containers[]
+      | select(.name == "foxtrail" or .name == "zoekt" or .name == "devlake")
+      | .name + "=" + .resources.requests.cpu + "/" + .resources.requests.memory + "/" + .resources.limits.memory),
+    (select(.kind == "PersistentVolumeClaim") | "data=" + .spec.resources.requests.storage)' "$1" \
+    | sort | tr '\n' ' ' | sed 's/ $//'
+}
+for size in small medium large; do
+  rendered="$out/size-$size.yaml"
+  run_tool HELM4 template foxtrail charts/foxtrail -f generic/kubernetes/values.yaml --set size="$size" >"$rendered"
+  case "$size" in
+    small) want="data=100Gi devlake=500m/1Gi/4Gi foxtrail=1/4Gi/16Gi zoekt=250m/1Gi/4Gi" ;;
+    medium) want="data=250Gi devlake=1/4Gi/8Gi foxtrail=3/12Gi/24Gi zoekt=1/4Gi/8Gi" ;;
+    large) want="data=500Gi devlake=2/8Gi/16Gi foxtrail=6/24Gi/48Gi zoekt=2/8Gi/16Gi" ;;
+  esac
+  check_equal "size $size" "$want" "$(size_line "$rendered")"
+done
+rendered="$out/size-override.yaml"
+run_tool HELM4 template foxtrail charts/foxtrail -f generic/kubernetes/values.yaml --set size=medium \
+  --set resources.foxtrail.limits.memory=32Gi --set persistence.size=400Gi >"$rendered"
+check_equal "size medium with foxtrail limit and /data overridden" \
+  "data=400Gi devlake=1/4Gi/8Gi foxtrail=3/12Gi/32Gi zoekt=1/4Gi/8Gi" "$(size_line "$rendered")"
+
+step "render assertions: ingress presets"
+ingress_line() {
+  run_tool YQ -N '
+    select(.kind == "Ingress")
+    | "class=" + (.spec.ingressClassName // "-")
+      + " annotation-class=" + (.metadata.annotations."kubernetes.io/ingress.class" // "-")
+      + " tls=" + (.spec.tls[0].secretName // "-")
+      + " cert=" + (.metadata.annotations."networking.gke.io/managed-certificates"
+          // .metadata.annotations."kubernetes.azure.com/tls-cert-keyvault-uri"
+          // .metadata.annotations."alb.ingress.kubernetes.io/certificate-arn" // "-")' "$1"
+}
+for values in test/presets/*.yaml generic/kubernetes/values.yaml; do
+  name="$(basename "$values" .yaml)"
+  rendered="$out/preset-$name.yaml"
+  run_tool HELM4 template foxtrail charts/foxtrail -f "$values" >"$rendered"
+  case "$name" in
+    gke-external) want="class=- annotation-class=gce tls=- cert=foxtrail" ;;
+    gke-internal) want="class=- annotation-class=gce-internal tls=foxtrail-tls cert=-" ;;
+    azure-app-routing) want="class=webapprouting.kubernetes.azure.com annotation-class=- tls=keyvault-foxtrail cert=https://acme-foxtrail.vault.azure.net/certificates/foxtrail" ;;
+    aws-classname-alb) want="class=alb annotation-class=- tls=- cert=arn:aws:acm:us-east-1:111122223333:certificate/1a2b3c4d-aaaa-bbbb-cccc-0a1b2c3d4e5f" ;;
+    values) want="class=nginx annotation-class=- tls=foxtrail-tls cert=-" ;;
+  esac
+  check_equal "ingress: $values" "$want" "$(ingress_line "$rendered")"
+done
+check_equal "gke-external: ManagedCertificate and FrontendConfig, NEG on the Service" \
+  "FrontendConfig/foxtrail ManagedCertificate/foxtrail Service/foxtrail:{\"ingress\": true}" \
+  "$(run_tool YQ -N 'select(.kind == "ManagedCertificate" or .kind == "FrontendConfig" or (.kind == "Service" and .metadata.name == "foxtrail"))
+      | .kind + "/" + .metadata.name + (select(.kind == "Service") | ":" + .metadata.annotations."cloud.google.com/neg" // "")' \
+      "$out/preset-gke-external.yaml" | sort | tr '\n' ' ' | sed 's/ $//')"
+
 if [[ "$failures" -gt 0 ]]; then
   fail "render assertions: $failures failed"
 fi

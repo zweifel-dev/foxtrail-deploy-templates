@@ -44,14 +44,14 @@ The Foxtrail image is `linux/amd64` only.
 
 ## Sizing
 
-The chart's starting values. Watch memory and disk during the first full sync, the busiest time, and raise them as needed.
+The chart and the templates take one setting, `size` (`small`, `medium` or `large`), which sets CPU, memory and the `/data` disk. [SIZES.md](../SIZES.md) has the table and which size fits how many seats and repositories. Watch memory and disk during the first full sync, the busiest time, and raise a single value if you need to:
 
-| Part | Requested | Memory limit | Chart value |
-| --- | --- | --- | --- |
-| `foxtrail` | 1 CPU, 4 GiB | 16 GiB | `resources.foxtrail` |
-| `zoekt` | 0.25 CPU, 1 GiB | 4 GiB | `resources.zoekt` |
-| `devlake` | 0.5 CPU, 1 GiB | 4 GiB | `devlake.resources` |
-| `collector` (optional) | 0.1 CPU, 256 MiB | 512 MiB | `collector.resources` |
-| `/data` (git mirrors and search index) | 100 GiB | | `persistence.size` |
+| Part | Chart value that overrides the size |
+| --- | --- |
+| `foxtrail` | `resources.foxtrail` |
+| `zoekt` | `resources.zoekt` |
+| `devlake` | `devlake.resources` |
+| `collector` (optional, 0.1 CPU and 256 MiB requested, 512 MiB limit at every size) | `collector.resources` |
+| `/data` (git mirrors and search index, grows with your repositories) | `persistence.size` |
 
-For a large estate, plan on about 4 vCPU and 16 GiB for Foxtrail and 200 GiB for `/data`, which grows with your repositories. The templates don't size the database.
+The templates size the database only where they create it.

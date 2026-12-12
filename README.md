@@ -1,20 +1,26 @@
 # Foxtrail deploy templates
 
-Templates to run [Foxtrail](https://foxtrail.tech) yourself: a Helm chart, the container images, a Docker Compose trial and OpenTelemetry Collector configurations. Examples use the made-up company `acme` and the domain `example.com`; replace them with yours.
+Ready-made templates to run [Foxtrail](https://foxtrail.tech) yourself. Pick where it runs and a size, fill in a few values, and apply. The templates generate the passwords and secrets for you; what you bring is a license key and your GitHub App's private key. Examples use the made-up company `acme` and the domain `example.com`; replace them with yours.
 
-## Pick your path
+## Pick a template
 
-| You want to | Guide |
-| --- | --- |
-| Install with the Helm chart on any Kubernetes | [Install on Kubernetes](docs/kubernetes.md) |
-| Run the containers on any container platform | [Run the containers](docs/containers.md) |
-| Try Foxtrail on one machine with Docker Compose | [Try Foxtrail on one machine](docs/compose-trial.md) |
-| Not run it yourself | Email support@foxtrail.tech |
+| Where you run | Template | What it sets up | Sizes |
+| --- | --- | --- | --- |
+| Any Kubernetes cluster | [generic/kubernetes](generic/kubernetes/) | The Helm chart, its Secrets, optionally PostgreSQL in the cluster | small, medium, large |
+| One Linux machine, anywhere | [generic/docker-vm](generic/docker-vm/) | Docker, Foxtrail, Caddy with a certificate, nightly database dumps | small, medium |
+| Amazon EKS | [examples/eks](examples/eks/) | Helm values for the AWS Load Balancer Controller | small, medium, large |
+| Amazon ECS on Fargate | [terraform/ecs](terraform/ecs/) | ECS service, load balancer, EFS | small (set CPU and memory for more) |
+| Just trying it on a laptop | [Try Foxtrail on one machine](docs/compose-trial.md) | The Compose trial | |
+| Not running it yourself | Hosted Foxtrail | Email support@foxtrail.tech | |
+
+[SIZES.md](SIZES.md) says which size fits your team: `small` up to 50 seats, `medium` up to 250, `large` up to 1,000. Every template starts from the same parts ([What runs](docs/architecture.md)): Foxtrail with its code search, Apache DevLake beside it, and PostgreSQL 16.
+
+The guides in [docs/](docs/) cover the same install without a template, for any Kubernetes cluster ([Install on Kubernetes](docs/kubernetes.md)) or container platform ([Run the containers](docs/containers.md)).
 
 ## What you need
 
-- Kubernetes 1.30 or later with amd64 nodes, or a platform that runs containers. The trial needs only Docker.
-- PostgreSQL 16 from any provider: [Database setup](docs/database.md).
+- A place to run it: a Kubernetes 1.30 or later cluster with amd64 nodes, a container platform, or one Linux machine. The trial needs only Docker.
+- PostgreSQL 16 from any provider ([Database setup](docs/database.md)), or the one the generic templates can run for you.
 - A GitHub App in your GitHub organization.
 - A TLS certificate and a DNS name for Foxtrail.
 - A license key. Start with a 30-day trial: [Getting a license key](docs/license-key.md).

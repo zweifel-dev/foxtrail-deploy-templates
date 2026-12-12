@@ -1,6 +1,6 @@
 # Install on Kubernetes
 
-Install Foxtrail with the Helm chart in `charts/foxtrail` on any Kubernetes 1.30 or later with amd64 nodes. Check [Prerequisites](prerequisites.md) first.
+Install Foxtrail with the Helm chart in `charts/foxtrail` on any Kubernetes 1.30 or later with amd64 nodes. Check [Prerequisites](prerequisites.md) first. For the shortest path, the [generic/kubernetes](../generic/kubernetes/) template has a values file to fill in and a script that makes the Secrets; this page explains every step and option.
 
 The cluster needs an ingress controller (such as ingress-nginx, Traefik or your cloud's) and a StorageClass with ReadWriteOnce volumes. Without an ingress controller, set `ingress.enabled: false` and route to the Service `foxtrail` on port 8000 yourself.
 
@@ -40,6 +40,9 @@ To fill them from a secret store, use the [External Secrets Operator](https://ex
 Save this as `my-values.yaml` and adapt it:
 
 ```yaml
+# small, medium or large: see SIZES.md.
+size: small
+
 publicUrl: https://foxtrail.acme.example.com
 
 github:
@@ -60,8 +63,9 @@ ingress:
 persistence:
   # A ReadWriteOnce StorageClass. Empty: the cluster's default.
   storageClass: ""
-  size: 100Gi
 ```
+
+On EKS, GKE or AKS with the cloud's own ingress controller, set `ingress.preset` to `aws-alb`, `gke` or `azure-app-routing` instead of the class and annotations: the chart writes that controller's settings (see the comments in `charts/foxtrail/values.yaml`).
 
 For TLS, pick one:
 
