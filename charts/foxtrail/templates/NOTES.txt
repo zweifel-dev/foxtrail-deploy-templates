@@ -9,7 +9,7 @@ key in Secret "{{ .Values.secrets.name }}" is missing or wrong.
 
 {{- if .Values.ingress.enabled }}
 
-The load balancer ({{ .Values.ingress.scheme }}) takes a few minutes. Its address:
+The Ingress address can take a few minutes{{ if eq .Values.ingress.className "alb" }} (an {{ .Values.ingress.scheme }} load balancer){{ end }}. Find it with:
 
   kubectl get ingress -n {{ .Release.Namespace }} {{ include "foxtrail.fullname" . }}
 

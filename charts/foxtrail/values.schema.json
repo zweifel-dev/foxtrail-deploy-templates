@@ -109,11 +109,12 @@
       "properties": {
         "enabled": {"type": "boolean"},
         "className": {"type": "string"},
+        "tlsSecretName": {"type": "string"},
         "scheme": {"enum": ["internal", "internet-facing"]},
         "certificateArn": {"type": "string"},
         "annotations": {"type": "object"}
       },
-      "if": {"properties": {"enabled": {"const": true}}, "required": ["enabled"]},
+      "if": {"properties": {"enabled": {"const": true}, "className": {"const": "alb"}}, "required": ["enabled", "className"]},
       "then": {
         "properties": {"certificateArn": {"type": "string", "pattern": "^arn:aws[a-z-]*:acm:"}}
       }

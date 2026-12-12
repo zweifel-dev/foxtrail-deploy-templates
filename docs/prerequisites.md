@@ -1,38 +1,27 @@
 # Prerequisites
 
-## AWS
+## Infrastructure
 
-For EKS:
-
-- An EKS cluster (1.34 or later) with amd64 nodes.
-- The [AWS Load Balancer Controller](https://docs.aws.amazon.com/eks/latest/userguide/aws-load-balancer-controller.html), for the Ingress.
-- The [Amazon EBS CSI driver](https://docs.aws.amazon.com/eks/latest/userguide/ebs-csi.html) and a gp3 StorageClass. New clusters have none: `examples/eks/storageclass-gp3.yaml` is one.
-- Private subnets with outbound HTTPS (a NAT gateway), see [Outbound access](#outbound-access).
-
-For ECS:
-
-- A VPC with private subnets in at least two Availability Zones and outbound HTTPS (a NAT gateway). The module creates the ECS cluster (or uses yours), the load balancer, security groups, the EFS file system, Cloud Map names and log groups.
-
-For both:
-
-- **PostgreSQL 16.** Foxtrail and DevLake were tested on 16. RDS for PostgreSQL is recommended, with automated backups on. See [Database setup](database.md).
-- **A TLS certificate** in AWS Certificate Manager for Foxtrail's host name, such as `foxtrail.acme.example.com`, and a DNS record you can point at the load balancer. Foxtrail refuses any public address that is not `https://`.
+- **A place to run containers:** Kubernetes 1.30 or later with amd64 nodes ([Helm chart](kubernetes.md)), or any platform that runs OCI images ([Run the containers](containers.md)). The [trial](compose-trial.md) needs only Docker.
+- **PostgreSQL 16** that accepts TLS, such as your cloud's managed PostgreSQL, with backups on: [Database setup](database.md).
+- **A host name, a DNS record and a TLS certificate**, such as `foxtrail.acme.example.com`. Foxtrail refuses a public address that isn't `https://`.
+- **A persistent volume** for `/data` (ReadWriteOnce on Kubernetes): [Sizing](architecture.md#sizing).
 
 ## GitHub App
 
-Foxtrail reads your repositories through a GitHub App that you create in your GitHub organization (Settings > Developer settings > GitHub Apps) and install on the repositories Foxtrail should index.
+Create a GitHub App in your organization (**Settings > Developer settings > GitHub Apps**) and install it on the repositories Foxtrail should index.
 
-- Repository permissions: **Metadata** read and **Contents** read, for code search. If DevLake collects GitHub data through the same App, also **Pull requests**, **Issues**, **Actions** and **Deployments** read.
-- Webhook: URL `<your Foxtrail address>/api/webhooks/github`, a secret of your choice (it becomes `FOXTRAIL_GITHUB_WEBHOOK_SECRET`), events **Push**, **Repository**, **Installation repositories** and **Installation**. With an internal load balancer GitHub cannot reach the webhook; see [Network and TLS](#network-and-tls).
-- Keep the App's id and download a private key (a `.pem` file).
+- **Repository permissions:** **Metadata** read and **Contents** read. If DevLake collects GitHub data through the same App, also **Pull requests**, **Issues**, **Actions** and **Deployments** read.
+- **Webhook:** URL `<your Foxtrail address>/api/webhooks/github`, a secret of your choice (it becomes `FOXTRAIL_GITHUB_WEBHOOK_SECRET`), events **Push**, **Repository**, **Installation repositories** and **Installation**.
+- Note the App's id and download a private key (`.pem`).
 
 ## License key
 
-Foxtrail needs a license key: see [Getting a license key](license-key.md). The key also names the address Foxtrail checks in with once a day.
+Start with a 30-day trial: [Getting a license key](license-key.md).
 
 ## Outbound access
 
-Allow outbound HTTPS (443) from:
+Allow outbound HTTPS (443):
 
 | From | To | Why |
 | --- | --- | --- |
@@ -43,10 +32,9 @@ Allow outbound HTTPS (443) from:
 | DevLake | each tool it collects: `api.github.com`, your Jira site, your Jenkins, `api.pagerduty.com` | collecting delivery data |
 | Collector | Foxtrail's public address; Datadog (`*.datadoghq.com` for your site) or New Relic (`otlp.nr-data.net`) | sending agent telemetry |
 
-Foxtrail honors the standard `HTTPS_PROXY` and `NO_PROXY` settings; add them through `env` (chart) or `environment` (ECS module). An air-gapped installation is not supported while the license needs its daily check-in.
+Foxtrail honors `HTTPS_PROXY` and `NO_PROXY`. Air-gapped installs aren't supported: the license needs its daily check-in.
 
-## Network and TLS
+## Inbound access
 
-The load balancer is **internal** by default: only your network reaches Foxtrail. GitHub then cannot deliver webhooks (`POST /api/webhooks/github`), so repositories refresh on the schedule instead (every 24 hours by default) and when someone presses "Run now" on Code > Repositories. Everything else works. To receive webhooks, make the load balancer internet-facing (`ingress.scheme: internet-facing` on EKS, `alb_internal = false` on ECS) and limit who reaches it with your own rules.
-
-Foxtrail accepts requests only for the host name in its public address (and `FOXTRAIL_ALTERNATE_HOST`). `/healthz` is exempt, so the load balancer may probe with the target's address as `Host`.
+- If GitHub can't reach Foxtrail, webhooks don't arrive. Repositories then refresh on the schedule (every 24 hours by default) or with **Run now** on **Code > Repositories**. Everything else works.
+- Foxtrail accepts only the host name in its public address and `FOXTRAIL_ALTERNATE_HOST`. `/healthz` is exempt, so a load balancer may probe it by IP.

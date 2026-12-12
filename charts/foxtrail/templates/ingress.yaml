@@ -1,5 +1,7 @@
 {{- if .Values.ingress.enabled }}
-{{- $defaults := dict
+{{- $annotations := .Values.ingress.annotations | default dict }}
+{{- if eq .Values.ingress.className "alb" }}
+{{- $alb := dict
   "alb.ingress.kubernetes.io/scheme" .Values.ingress.scheme
   "alb.ingress.kubernetes.io/target-type" "ip"
   "alb.ingress.kubernetes.io/listen-ports" "[{\"HTTP\":80},{\"HTTPS\":443}]"
@@ -9,19 +11,30 @@
   "alb.ingress.kubernetes.io/healthcheck-path" "/healthz"
   "alb.ingress.kubernetes.io/success-codes" "200"
 -}}
+{{- $annotations = mergeOverwrite $alb $annotations }}
+{{- end }}
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: {{ include "foxtrail.fullname" . }}
   labels:
     {{- include "foxtrail.labels" . | nindent 4 }}
+  {{- with $annotations }}
   annotations:
-    # For the AWS Load Balancer Controller. Foxtrail's host check lets
-    # /healthz through, so the load balancer may probe with the target's
-    # address as Host.
-    {{- toYaml (mergeOverwrite $defaults .Values.ingress.annotations) | nindent 4 }}
+    # Foxtrail's host check lets /healthz through, so a load balancer may
+    # probe with the target's address as Host.
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
 spec:
-  ingressClassName: {{ .Values.ingress.className }}
+  {{- with .Values.ingress.className }}
+  ingressClassName: {{ . }}
+  {{- end }}
+  {{- with .Values.ingress.tlsSecretName }}
+  tls:
+    - hosts:
+        - {{ include "foxtrail.publicHost" $ | quote }}
+      secretName: {{ . }}
+  {{- end }}
   rules:
     - host: {{ include "foxtrail.publicHost" . | quote }}
       http:

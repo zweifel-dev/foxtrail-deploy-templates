@@ -35,6 +35,7 @@ auth:
 
 ingress:
   enabled: true
+  className: alb
   # internal: reachable only inside your network. GitHub webhooks then do
   # not arrive and repositories refresh on the schedule. Use internet-facing
   # to receive them.

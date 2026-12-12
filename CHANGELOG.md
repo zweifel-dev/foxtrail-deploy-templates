@@ -4,9 +4,10 @@ One entry per release of this repository. The chart's `version` is the release n
 
 ## Unreleased
 
-Documentation only; the templates are unchanged.
-
-- The README is now a short overview with a "pick your path" table. The guides moved to `docs/`, one page each: what runs (now with sizing), prerequisites, EKS, ECS, the Compose trial, configuration, database setup, agent telemetry, operations, troubleshooting and license keys.
+- The chart's ingress works with any ingress controller. New values: `ingress.className` (empty uses the cluster's default class), `ingress.annotations` and `ingress.tlsSecretName` (the TLS Secret for `publicUrl`'s host). The AWS Load Balancer Controller annotations, `ingress.scheme` and `ingress.certificateArn` apply only with `className: alb`. Upgrading from 0.1.0 on EKS: set `ingress.className: alb`, as `examples/eks/values*.yaml` now do.
+- The docs are rewritten for any Kubernetes cluster ([Install on Kubernetes](docs/kubernetes.md)), any container platform ([Run the containers](docs/containers.md)) and Docker Compose. They are shorter.
+- The AWS guides moved next to their examples: `docs/eks.md` to [examples/eks/README.md](examples/eks/README.md) and `docs/ecs.md` to [terraform/ecs/README.md](terraform/ecs/README.md).
+- The README is now a short overview with a "pick your path" table, and the guides are in `docs/`, one page each.
 - License keys: every installation starts with a 30-day trial, and plans are priced per seat. See [Getting a license key](docs/license-key.md).
 - Agent telemetry starts with the Foxtrail SDK, the simplest way to send it from agent frameworks.
 

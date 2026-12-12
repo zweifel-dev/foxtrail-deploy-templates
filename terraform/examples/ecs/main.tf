@@ -6,7 +6,7 @@
 #   terraform apply
 #
 # Before the first apply, create the database (database/create.sql) and the
-# three Secrets Manager secrets (see docs/ecs.md).
+# three Secrets Manager secrets (see terraform/ecs/README.md).
 
 terraform {
   required_version = ">= 1.9"
