@@ -104,6 +104,6 @@ If it doesn't work, read `kubectl logs -n foxtrail deploy/foxtrail -c foxtrail` 
 
 ## Next steps
 
-- In Foxtrail: [connect GitHub, Jira and your other tools](https://foxtrail.tech/docs/administration/integrations), [give people access](https://foxtrail.tech/docs/administration/users-and-roles), and have each engineer [set up their AI tool](https://foxtrail.tech/docs/get-started/connect-claude-code).
+- In Foxtrail: [connect GitHub, Jira and your other tools](https://docs.foxtrail.tech/administration/integrations), [give people access](https://docs.foxtrail.tech/administration/users-and-roles), and have each engineer [set up their AI tool](https://docs.foxtrail.tech/get-started/connect-claude-code).
 - [Send agent telemetry](agent-telemetry.md), optionally with the chart's Collector (`collector.enabled: true`).
 - Read [Upgrades, health checks and backups](operations.md) before your first upgrade.

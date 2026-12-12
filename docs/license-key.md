@@ -20,6 +20,6 @@ To change plans, replace the key and restart Foxtrail. The image stays the same.
 
 ## The daily check-in
 
-Foxtrail checks in once a day with the address inside the key, over outbound HTTPS ([Outbound access](prerequisites.md#outbound-access)). It sends counts only, never names or code; **Settings > License** shows the last report as sent. If check-ins fail, Foxtrail shows a notice after 3 days and becomes read-only after 30 days until one succeeds. Nothing is deleted. See [License](https://foxtrail.tech/docs/administration/license).
+Foxtrail checks in once a day with the address inside the key, over outbound HTTPS ([Outbound access](prerequisites.md#outbound-access)). It sends counts only, never names or code; **Settings > License** shows the last report as sent. If check-ins fail, Foxtrail shows a notice after 3 days and becomes read-only after 30 days until one succeeds. Nothing is deleted. See [License](https://docs.foxtrail.tech/administration/license).
 
 Agent telemetry and the SDK use an ingestion token, not the license key.

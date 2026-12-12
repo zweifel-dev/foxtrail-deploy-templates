@@ -39,7 +39,7 @@ With a managed PostgreSQL 16, add `--database-host <host> --database-admin-user 
 
 ## 4. Sign in
 
-Open `https://foxtrail.acme.example.com` and sign in as the administrator with the one-time password in `/opt/foxtrail/compose/.env` (`FOXTRAIL_INITIAL_ADMIN_PASSWORD`). Then, in Foxtrail: [connect GitHub, Jira and your other tools](https://foxtrail.tech/docs/administration/integrations) and [give people access](https://foxtrail.tech/docs/administration/users-and-roles).
+Open `https://foxtrail.acme.example.com` and sign in as the administrator with the one-time password in `/opt/foxtrail/compose/.env` (`FOXTRAIL_INITIAL_ADMIN_PASSWORD`). Then, in Foxtrail: [connect GitHub, Jira and your other tools](https://docs.foxtrail.tech/administration/integrations) and [give people access](https://docs.foxtrail.tech/administration/users-and-roles).
 
 ## Day to day
 

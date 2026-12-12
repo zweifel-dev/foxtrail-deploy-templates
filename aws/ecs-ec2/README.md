@@ -136,7 +136,7 @@ Open your address and sign in with the `initial_admin_email` and this password:
 terraform output -raw initial_admin_password
 ```
 
-Then, in Foxtrail: [connect GitHub, Jira and your other tools](https://foxtrail.tech/docs/administration/integrations) and [give people access](https://foxtrail.tech/docs/administration/users-and-roles).
+Then, in Foxtrail: [connect GitHub, Jira and your other tools](https://docs.foxtrail.tech/administration/integrations) and [give people access](https://docs.foxtrail.tech/administration/users-and-roles).
 
 ## Instance types
 

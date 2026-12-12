@@ -6,7 +6,7 @@
 #
 #   1. public-repository hygiene           scripts/check-public.sh
 #   2. version agreement                   scripts/check-versions.sh
-#   3. shellcheck                          scripts/*.sh compose/*.sh generic/*/*.sh
+#   3. shellcheck                          scripts/*.sh compose/*.sh generic/*/*.sh aws/*/*.sh
 #   4. helm lint --strict and helm template | kubeconform -strict
 #      (Helm 3 and 4, every aws/eks/values*.yaml, generic/kubernetes/
 #      values.yaml and test/presets/*.yaml, each schema version), and
@@ -29,8 +29,8 @@ scripts/check-public.sh
 scripts/check-versions.sh
 
 step "shellcheck"
-run_tool SHELLCHECK -x scripts/*.sh compose/*.sh generic/*/*.sh
-echo "  ok: scripts/*.sh compose/*.sh generic/*/*.sh"
+run_tool SHELLCHECK -x scripts/*.sh compose/*.sh generic/*/*.sh aws/*/*.sh
+echo "  ok: scripts/*.sh compose/*.sh generic/*/*.sh aws/*/*.sh"
 
 read -r -a schema_versions <<<"$(tool_version K8S_SCHEMA_VERSIONS)"
 # GKE's own kinds have no schema in kubeconform's catalog.

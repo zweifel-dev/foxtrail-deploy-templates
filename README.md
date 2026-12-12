@@ -45,7 +45,7 @@ Details are in [Prerequisites](docs/prerequisites.md).
 | [Troubleshooting](docs/troubleshooting.md) | Common errors and their fixes. |
 | [Getting a license key](docs/license-key.md) | The trial, plans and the daily check-in. |
 
-For using Foxtrail once it runs, see [foxtrail.tech/docs](https://foxtrail.tech/docs/) or `<your Foxtrail address>/docs`. These templates install one Foxtrail organization.
+For using Foxtrail once it runs, see [docs.foxtrail.tech](https://docs.foxtrail.tech/) or `<your Foxtrail address>/docs`. These templates install one Foxtrail organization.
 
 ## Versions and support
 
