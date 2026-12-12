@@ -4,7 +4,7 @@ Agent telemetry is optional: Foxtrail works from git, pull requests and tickets 
 
 There are three ways to send it. Pick the first that fits:
 
-1. **The Foxtrail SDK**, for programs built on an agent framework (Claude Agent SDK, Strands, LangChain and LangGraph, OpenAI Agents SDK, Vercel AI SDK, Mastra and others) and for Claude Code run from scripts or CI. `pip install foxtrail-sdk` or `npm install foxtrail-sdk`, set `FOXTRAIL_URL` and `FOXTRAIL_TOKEN`, add one line. It needs no OpenTelemetry knowledge, joins any OpenTelemetry setup you already have, and sends only structural fields. See [zweifel-dev/foxtrail-sdk](https://github.com/zweifel-dev/foxtrail-sdk).
+1. **The Foxtrail SDK**, for programs built on an agent framework (Claude Agent SDK, Strands, LangChain and LangGraph, OpenAI Agents SDK, Vercel AI SDK, Mastra and others) and for Claude Code run from scripts or CI. `pip install foxtrail-sdk` or `npm install foxtrail-sdk`, set `FOXTRAIL_URL` and `FOXTRAIL_TOKEN`, add one line. It needs no OpenTelemetry knowledge, joins any OpenTelemetry setup you already have, and sends only structural fields. See the [developer guide](https://foxtrail.tech/docs/developers/overview) for Python, TypeScript and Claude Code.
 2. **Standard OpenTelemetry settings**, for tools that already export OTLP and can reach Foxtrail directly (below).
 3. **The OpenTelemetry Collector in these templates**, when the same telemetry should also go to an observability tool you already use, such as Datadog or New Relic (below).
 
