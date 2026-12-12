@@ -42,7 +42,7 @@ The chart and the module run the same containers: Foxtrail with its code search 
 | [Troubleshooting](docs/troubleshooting.md) | Configuration errors, migrations, health checks, DevLake, sign-in, webhooks, the license check-in, the Collector. |
 | [Getting a license key](docs/license-key.md) | The trial, plans, putting the key in place, the daily check-in. |
 
-Foxtrail's own documentation, for using and administering Foxtrail once it runs, is at [foxtrail.tech/docs](https://foxtrail.tech/docs/) and inside your installation at `<your Foxtrail address>/docs`.
+Foxtrail's own documentation, for using and administering Foxtrail once it runs, is at [foxtrail.tech/docs](https://foxtrail.tech/docs/) and inside your installation at `<your Foxtrail address>/docs`. The [developer guide](https://foxtrail.tech/docs/developers/overview) covers the Foxtrail SDK, for sending your agents' runs to Foxtrail.
 
 This repository installs one Foxtrail organization. Running several organizations on one Foxtrail is how Zweifel Tech runs its hosted service; these templates don't support it.
 
