@@ -1,0 +1,37 @@
+# Foxtrail on GKE: the values you fill in. Everything else has a working
+# default in charts/foxtrail/values.yaml.
+#
+#   helm install foxtrail ../../charts/foxtrail -n foxtrail -f values.yaml
+
+# small (5 to 50 seats), medium (50 to 250) or large (250 to 1,000). Use the
+# same size as in terraform.tfvars.
+size: small
+
+# The address people and MCP clients use.
+publicUrl: https://foxtrail.acme.example.com
+
+github:
+  # Your GitHub App's id.
+  appId: "123456"
+
+initialAdmin:
+  # The first administrator. setup.sh prints their one-time password.
+  email: platform-admin@acme.example.com
+
+ingress:
+  # GKE Ingress: an external Application Load Balancer with a Google-managed
+  # certificate for publicUrl's host, and HTTP sent on to HTTPS.
+  preset: gke
+  scheme: internet-facing
+  gke:
+    # terraform output static_ip_name
+    staticIpName: foxtrail-ingress
+
+# Creates the database and its roles on Cloud SQL at each start, with the
+# administrator setup.sh stored.
+databaseInit:
+  enabled: true
+
+persistence:
+  # GKE's balanced persistent disk class, on Autopilot and Standard.
+  storageClass: standard-rwo
