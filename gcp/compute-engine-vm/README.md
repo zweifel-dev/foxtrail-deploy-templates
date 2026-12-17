@@ -14,7 +14,7 @@ One Google Cloud VM running Foxtrail with Docker Compose ([generic/docker-vm](..
 - A VM running Ubuntu 24.04 LTS (amd64) with a 30 GB boot disk, its own service account, Shielded VM on, and OS Login.
 - A data disk (balanced persistent disk) mounted at `/var/lib/docker` before Docker is installed, so every Docker volume lives on it: `/data` (git mirrors and the search index) and, when the database runs on the VM, PostgreSQL.
 - A daily snapshot schedule for both disks, 7 snapshots kept, kept after a disk is deleted.
-- A static external IP, a firewall rule for 80 and 443 from `allowed_cidrs` (default: anywhere, which Let's Encrypt needs) and one for SSH from Identity-Aware Proxy's range `35.235.240.0/20` only. DevLake and PostgreSQL are never opened.
+- A static external IP, a firewall rule for 80 and 443 from `allowed_cidrs` (default: anywhere, which Let's Encrypt needs) and one for SSH from Identity-Aware Proxy's range `35.235.240.0/20` only. Nothing else is opened.
 - A VPC network and subnet (`create_network = true`, the default), or your own (`network`, `subnetwork`).
 - Secret Manager: empty `foxtrail-license-key` and `foxtrail-github-app-key` for your two values, and `foxtrail-settings` with the passwords and secrets Terraform generates. The VM's service account may read only these three.
 - With `database = "managed"`: Cloud SQL for PostgreSQL 16 (Enterprise edition, private IP only, TLS required, daily backups kept 7 days with point-in-time recovery, deletion protection) and private services access on the created network.
@@ -57,7 +57,7 @@ gcloud secrets versions add foxtrail-license-key --project acme-prod --data-file
 gcloud secrets versions add foxtrail-github-app-key --project acme-prod --data-file github-app.pem
 ```
 
-Within a minute, the VM's `foxtrail-bootstrap` service picks them up, writes the generated settings into `/opt/foxtrail/compose/.env`, and runs `install.sh`: Docker, Foxtrail, DevLake, Caddy with a Let's Encrypt certificate, and either PostgreSQL on the VM with a nightly dump or the database and roles on Cloud SQL. To follow it:
+Within a minute, the VM's `foxtrail-bootstrap` service picks them up, writes the generated settings into `/opt/foxtrail/compose/.env`, and runs `install.sh`: Docker, Foxtrail, Caddy with a Let's Encrypt certificate, and either PostgreSQL on the VM with a nightly dump or the database and roles on Cloud SQL. To follow it:
 
 ```sh
 gcloud compute ssh foxtrail --project acme-prod --zone us-central1-a --tunnel-through-iap -- sudo journalctl -fu foxtrail-bootstrap
@@ -71,7 +71,7 @@ Add an A record for your host at the `public_ip` output. Caddy gets the certific
 
 ## 5. Sign in
 
-Open your address and sign in as `initial_admin_email` with the one-time password from `terraform output -raw initial_admin_password`. Then, in Foxtrail: [connect GitHub, Jira and your other tools](https://docs.foxtrail.tech/administration/integrations) and [give people access](https://docs.foxtrail.tech/administration/users-and-roles).
+Open your address and sign in as `initial_admin_email` with the one-time password from `terraform output -raw initial_admin_password`. Next: [After you sign in](../../README.md#after-you-sign-in).
 
 Day-to-day commands on the VM (`sudo foxtrail-compose ps`, `logs app`) are in [generic/docker-vm](../../generic/docker-vm/README.md#day-to-day).
 
@@ -79,7 +79,7 @@ Day-to-day commands on the VM (`sudo foxtrail-compose ps`, `logs app`) are in [g
 
 - **The data disk** (Docker volumes: `/data` and, on the VM, PostgreSQL) and **the boot disk** (`/opt/foxtrail` and the nightly dumps in `/var/backups/foxtrail`) are snapshotted daily, 7 kept. A snapshot taken while PostgreSQL runs is crash-consistent: PostgreSQL recovers from it as after a power cut. The nightly `pg_dump` is the cleaner copy.
 - **Cloud SQL**, when managed: daily backups, 7 kept, with point-in-time recovery over 7 days.
-- **The session secret and DevLake's encryption secret** are in the `foxtrail-settings` secret as well as in `.env`. A rebuilt VM writes the same values back, so it can read the connections Foxtrail and DevLake stored.
+- **The generated secrets** ([which to keep](../../docs/configuration.md#generated-for-you)) are in the `foxtrail-settings` secret as well as in `.env`. A rebuilt VM writes the same values back.
 
 ## Change size later
 

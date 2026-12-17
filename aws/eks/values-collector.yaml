@@ -43,7 +43,8 @@ persistence:
   storageClass: gp3
 
 devlake:
-  # Secret "foxtrail-devlake" holds DB_URL and ENCRYPTION_SECRET.
+  # The delivery collector's Secret "foxtrail-devlake" holds DB_URL and
+  # ENCRYPTION_SECRET.
   secretName: foxtrail-devlake
 
 collector:

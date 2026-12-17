@@ -22,49 +22,44 @@ Ready-made templates to run [Foxtrail](https://foxtrail.tech) yourself. Pick whe
 
 Google Cloud Run has no template: [why](gcp/cloud-run.md).
 
-[SIZES.md](SIZES.md) says which size fits your team: `small` up to 50 seats, `medium` up to 250, `large` up to 1,000. Every template starts from the same parts ([What runs](docs/architecture.md)): Foxtrail with its code search, Apache DevLake beside it, and PostgreSQL 16.
-
-The guides in [docs/](docs/) cover the same install without a template, for any Kubernetes cluster ([Install on Kubernetes](docs/kubernetes.md)) or container platform ([Run the containers](docs/containers.md)).
+[SIZES.md](SIZES.md) says which size fits your team: `small` up to 50 seats, `medium` up to 250, `large` up to 1,000. Without a template, use [Install on Kubernetes](docs/kubernetes.md) or [Run the containers](docs/containers.md).
 
 ## What you need
 
-- A place to run it: a Kubernetes 1.30 or later cluster with amd64 nodes, a container platform, or one Linux machine. The trial needs only Docker.
-- PostgreSQL 16 from any provider ([Database setup](docs/database.md)), or the one the generic templates can run for you.
-- A GitHub App in your GitHub organization.
-- A TLS certificate and a DNS name for Foxtrail.
-- A license key. Start with a 30-day trial: [Getting a license key](docs/license-key.md).
+A GitHub App, a license key (start with a 30-day trial), a DNS name and somewhere to run it. [Prerequisites](docs/prerequisites.md) has the details.
 
-Details are in [Prerequisites](docs/prerequisites.md).
+## After you sign in
+
+In Foxtrail: [connect GitHub, Jira and your other tools](https://docs.foxtrail.tech/administration/integrations), [give people access](https://docs.foxtrail.tech/administration/users-and-roles), and have each engineer [set up their AI tool](https://docs.foxtrail.tech/get-started/connect-claude-code). Optionally [send agent telemetry](docs/agent-telemetry.md). Before your first upgrade, read [Upgrades, health checks and backups](docs/operations.md).
 
 ## Documentation
 
 | Page | What's in it |
 | --- | --- |
-| [What runs](docs/architecture.md) | The parts, ports and sizing. |
+| [What runs](docs/architecture.md) | The parts, who reaches them, and sizing. |
 | [Prerequisites](docs/prerequisites.md) | Infrastructure, the GitHub App, outbound and inbound access. |
 | [Install on Kubernetes](docs/kubernetes.md) | The Helm chart, step by step. |
-| [Run the containers](docs/containers.md) | Images, ports, volumes and health checks for any container platform. |
+| [Run the containers](docs/containers.md) | Every image, with its ports, volumes and health checks. |
 | [Try Foxtrail on one machine](docs/compose-trial.md) | The Docker Compose trial. |
-| [Configuration reference](docs/configuration.md) | Every setting, for Foxtrail, DevLake and the Collector. |
+| [Configuration reference](docs/configuration.md) | The settings you fill in, the optional ones, and where generated secrets are kept. |
 | [Database setup](docs/database.md) | The database, roles and connection URLs. |
 | [Agent telemetry](docs/agent-telemetry.md) | The Foxtrail SDK, OpenTelemetry and the Collector. |
 | [Upgrades, health checks and backups](docs/operations.md) | Upgrading, rolling back, health checks, backups. |
 | [Troubleshooting](docs/troubleshooting.md) | Common errors and their fixes. |
 | [Getting a license key](docs/license-key.md) | The trial, plans and the daily check-in. |
 
-For using Foxtrail once it runs, see [docs.foxtrail.tech](https://docs.foxtrail.tech/) or `<your Foxtrail address>/docs`. These templates install one Foxtrail organization.
+For using Foxtrail once it runs, see [docs.foxtrail.tech](https://docs.foxtrail.tech/) or `<your Foxtrail address>/docs`.
 
 ## Versions and support
 
-| This repository | Foxtrail image | DevLake | Collector | PostgreSQL |
-| --- | --- | --- | --- | --- |
-| 0.2.0 | 0.2.0 | v1.0.3-beta18 | 0.166.0 | 16 |
+| This repository | Foxtrail image | PostgreSQL |
+| --- | --- | --- |
+| 0.2.0 | 0.2.0 | 16 |
 
 - The chart's `version` is this repository's release; the git tag is `v<version>`. The chart's `appVersion` is the Foxtrail image tag it was tested with.
 - The Foxtrail image is `ghcr.io/zweifel-dev/foxtrail`. Pin a version tag, such as `0.2.0`, in production. The `main` tag follows the newest build and is not for production.
-- To pull through your own registry, mirror the image and set `imagePullSecrets` in the chart, or run `docker login` before the trial.
+- To pull through your own registry, mirror the images in [Run the containers](docs/containers.md#what-to-run) and set `imagePullSecrets` in the chart, or run `docker login` before the trial.
 - [CHANGELOG.md](CHANGELOG.md) lists each release's tested versions and upgrade steps.
-- `make check` runs the static checks; `make smoke-compose` and `make smoke-kind` run the image. They need only Docker. `make help` lists them.
 
 ## Getting help
 

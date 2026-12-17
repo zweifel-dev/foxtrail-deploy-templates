@@ -39,7 +39,7 @@ With a managed PostgreSQL 16, add `--database-host <host> --database-admin-user 
 
 ## 4. Sign in
 
-Open `https://foxtrail.acme.example.com` and sign in as the administrator with the one-time password in `/opt/foxtrail/compose/.env` (`FOXTRAIL_INITIAL_ADMIN_PASSWORD`). Then, in Foxtrail: [connect GitHub, Jira and your other tools](https://docs.foxtrail.tech/administration/integrations) and [give people access](https://docs.foxtrail.tech/administration/users-and-roles).
+Open `https://foxtrail.acme.example.com` and sign in as the administrator with the one-time password in `/opt/foxtrail/compose/.env` (`FOXTRAIL_INITIAL_ADMIN_PASSWORD`). Next: [After you sign in](../../README.md#after-you-sign-in).
 
 ## Day to day
 
@@ -49,11 +49,12 @@ Open `https://foxtrail.acme.example.com` and sign in as the administrator with t
 | Read Foxtrail's log | `sudo foxtrail-compose logs app` |
 | Upgrade | `cd /opt/foxtrail && sudo git fetch --tags && sudo git checkout v<new>`, then run `install.sh` again (it keeps your settings) |
 | Restart | `sudo foxtrail-compose restart` |
+| Set an [optional setting](../../docs/configuration.md#optional) | add it to `/opt/foxtrail/compose/.env`, then `sudo foxtrail-compose up -d` |
 
 ## Backups
 
 - **The local database** is dumped every night at 03:30 to `/var/backups/foxtrail`, seven days kept. Copy that folder off the machine, or snapshot the disk.
-- **`/opt/foxtrail/compose/.env`** holds the session secret and DevLake's encryption secret. Back it up once: without them, Foxtrail and DevLake can't read the connections they stored.
+- **`/opt/foxtrail/compose/.env`** holds the generated secrets. Back it up once ([why](../../docs/configuration.md#generated-for-you)).
 - **`/data`** (git mirrors and the search index) is rebuilt from your repositories if lost, so a disk snapshot is enough.
 
 More: [Upgrades, health checks and backups](../../docs/operations.md), [Troubleshooting](../../docs/troubleshooting.md).

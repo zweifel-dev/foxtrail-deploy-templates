@@ -87,7 +87,7 @@ sudo journalctl -fu foxtrail-bootstrap
 sudo grep FOXTRAIL_INITIAL_ADMIN_PASSWORD /opt/foxtrail/compose/.env
 ```
 
-The first start migrates the database, which can take up to 15 minutes after the secrets arrive. Open your address and sign in as the administrator. Then, in Foxtrail: [connect GitHub, Jira and your other tools](https://docs.foxtrail.tech/administration/integrations) and [give people access](https://docs.foxtrail.tech/administration/users-and-roles).
+The first start migrates the database, which can take up to 15 minutes after the secrets arrive. Open your address and sign in as the administrator. Next: [After you sign in](../../README.md#after-you-sign-in).
 
 `terraform output next_steps` prints steps 3 to 5 with your values.
 
@@ -99,7 +99,7 @@ At every boot, `foxtrail-bootstrap.service` fetches the two secrets again and ru
 
 ## Backups
 
-- **Snapshots.** Both disks are snapshotted every day at `snapshot_time` (04:30 UTC), seven kept. The data disk holds every Docker volume, the local database included; the system disk holds `/opt/foxtrail/compose/.env` (the session secret and DevLake's encryption secret) and the nightly dumps in `/var/backups/foxtrail`.
+- **Snapshots.** Both disks are snapshotted every day at `snapshot_time` (04:30 UTC), seven kept. The data disk holds every Docker volume, the local database included; the system disk holds `/opt/foxtrail/compose/.env` ([the generated secrets](../../docs/configuration.md#generated-for-you)) and the nightly dumps in `/var/backups/foxtrail`.
 - **The local database** is also dumped every night at 03:30, seven days kept. Copy the dumps off the VM if you want them outside this account.
 - **RDS** keeps seven days of automated backups, for a restore to any point in that time.
 

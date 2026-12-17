@@ -69,7 +69,7 @@ rm license.key github-app.pem
 helm install foxtrail ../../charts/foxtrail -n foxtrail -f values.yaml
 ```
 
-`setup.sh` generates the database role passwords, the session secret, DevLake's encryption secret and a one-time administrator password, and prints the password. It keeps them in the Kubernetes Secrets `foxtrail` and `foxtrail-devlake`; back those two up. With `databaseInit.enabled: true`, Foxtrail creates its database and roles on Cloud SQL before it starts. The first start migrates the database, which can take up to 15 minutes. More on `setup.sh`: [generic/kubernetes](../../generic/kubernetes/README.md).
+`setup.sh` ([what it makes](../../generic/kubernetes/README.md#2-create-the-secrets)) prints the first administrator's one-time password. With `databaseInit.enabled: true`, Foxtrail creates its database and roles on Cloud SQL before it starts. The first start can take up to 15 minutes.
 
 ## 5. Point DNS and sign in
 
@@ -80,7 +80,7 @@ kubectl rollout status -n foxtrail deploy/foxtrail --timeout=15m
 kubectl get managedcertificate -n foxtrail
 ```
 
-Open your address and sign in as the initial administrator with the password `setup.sh` printed. Then, in Foxtrail: [connect GitHub, Jira and your other tools](https://docs.foxtrail.tech/administration/integrations) and [give people access](https://docs.foxtrail.tech/administration/users-and-roles).
+Open your address and sign in as the initial administrator with the password `setup.sh` printed. Next: [After you sign in](../../README.md#after-you-sign-in).
 
 ## An internal load balancer
 

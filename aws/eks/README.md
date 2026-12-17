@@ -58,7 +58,7 @@ DATABASE_ADMIN_PASSWORD="$(terraform output -raw database_admin_password)" \
   --database-admin-user "$(terraform output -raw database_admin_user)"
 ```
 
-`setup.sh` creates the Secrets `foxtrail` and `foxtrail-devlake` in namespace `foxtrail`, generates the role passwords, the session secret, DevLake's encryption secret and a one-time administrator password, and prints that password. The two secrets you bring go straight from your files into the cluster, so this template keeps no copy of them in AWS Secrets Manager. To keep every value in Secrets Manager instead, see [secrets.md](secrets.md).
+`setup.sh` ([what it makes](../../generic/kubernetes/README.md#2-create-the-secrets)) prints the first administrator's one-time password. The two secrets you bring go straight from your files into the cluster, so this template keeps no copy of them in AWS Secrets Manager. To keep every value in Secrets Manager instead, see [secrets.md](secrets.md).
 
 ## 4. Install
 
@@ -82,7 +82,7 @@ Add a DNS record for your host (a CNAME, or a Route 53 alias) at the address sho
 kubectl rollout status -n foxtrail deploy/foxtrail --timeout=15m
 ```
 
-Open your address and sign in as the initial administrator with the password `setup.sh` printed. Then, in Foxtrail: [connect GitHub, Jira and your other tools](https://docs.foxtrail.tech/administration/integrations) and [give people access](https://docs.foxtrail.tech/administration/users-and-roles).
+Open your address and sign in as the initial administrator with the password `setup.sh` printed. Next: [After you sign in](../../README.md#after-you-sign-in).
 
 ## Only the values file, with your own database
 

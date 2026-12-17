@@ -11,7 +11,7 @@
 
 Create a GitHub App in your organization (**Settings > Developer settings > GitHub Apps**) and install it on the repositories Foxtrail should index.
 
-- **Repository permissions:** **Metadata** read and **Contents** read. If DevLake collects GitHub data through the same App, also **Pull requests**, **Issues**, **Actions** and **Deployments** read.
+- **Repository permissions:** **Metadata** read and **Contents** read. To collect delivery data from GitHub through the same App, also **Pull requests**, **Issues**, **Actions** and **Deployments** read.
 - **Webhook:** URL `<your Foxtrail address>/api/webhooks/github`, a secret of your choice (it becomes `FOXTRAIL_GITHUB_WEBHOOK_SECRET`), events **Push**, **Repository**, **Installation repositories** and **Installation**.
 - Note the App's id and download a private key (`.pem`).
 
@@ -29,7 +29,7 @@ Allow outbound HTTPS (443):
 | Foxtrail | the check-in address inside your license key | the daily license check-in |
 | Foxtrail | `api.anthropic.com` (or your `FOXTRAIL_MODEL_BASE_URL`) | only when a model key is set, for the drafting jobs |
 | Foxtrail | `login.microsoftonline.com` | only with Microsoft sign-in |
-| DevLake | each tool it collects: `api.github.com`, your Jira site, your Jenkins, `api.pagerduty.com` | collecting delivery data |
+| Foxtrail's delivery collector | each tool it collects from: `api.github.com`, your Jira site, your Jenkins, `api.pagerduty.com` | collecting delivery data |
 | Collector | Foxtrail's public address; Datadog (`*.datadoghq.com` for your site) or New Relic (`otlp.nr-data.net`) | sending agent telemetry |
 
 Foxtrail honors `HTTPS_PROXY` and `NO_PROXY`. Air-gapped installs aren't supported: the license needs its daily check-in.

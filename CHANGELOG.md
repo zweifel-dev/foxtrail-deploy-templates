@@ -2,6 +2,10 @@
 
 One entry per release of this repository. The chart's `version` is the release number; the git tag is `v<version>`.
 
+## Unreleased
+
+- The [Configuration reference](docs/configuration.md) lists only the settings you fill in and the optional ones, and says where each template keeps the secrets it generates. The docs call the parts Foxtrail, its code search and its delivery collector, and say each thing once. No value, variable or resource name changed.
+
 ## 0.2.0
 
 Tagged `v0.2.0`. The template catalog: generic, AWS, Google Cloud and Azure templates in three sizes.

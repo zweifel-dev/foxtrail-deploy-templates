@@ -25,11 +25,11 @@ DATABASE_ADMIN_PASSWORD='<admin password>' ./setup.sh \
   --database-host db.acme.example.com --database-admin-user postgres
 ```
 
-`setup.sh` generates the database role passwords, the session secret, DevLake's encryption secret and a one-time administrator password, and prints the password. Running it again keeps what it generated. With `--database-host`, set `databaseInit.enabled: true` in `values.yaml` (it is already there): Foxtrail then creates its database and roles on that server before it starts.
+`setup.sh` generates every password and secret, keeps them in the Secrets `foxtrail` and `foxtrail-devlake`, and prints the first administrator's one-time password. Running it again keeps what it generated. Back up the two secrets in [Generated for you](../../docs/configuration.md#generated-for-you). With `--database-host`, set `databaseInit.enabled: true` in `values.yaml` (it is already there): Foxtrail then creates its database and roles on that server before it starts.
 
 Two other ways, instead of `--database-host`:
 
-- **Roles already made** with [Database setup](../../docs/database.md): give `--database-url` and `--devlake-database-url`, and set `databaseInit.enabled: false`.
+- **Roles already made** with [Database setup](../../docs/database.md): give the two connection URLs as `--database-url` and `--devlake-database-url`, and set `databaseInit.enabled: false`.
 - **No database server**, for a small install: `--in-cluster-postgres` runs PostgreSQL 16 in the namespace and fills in the URLs. Set `databaseInit.enabled: false`. Back up its volume, or move to a managed database later.
 
 ## 3. Install
@@ -54,7 +54,7 @@ Add a DNS record for your host at that address.
 kubectl rollout status -n foxtrail deploy/foxtrail --timeout=15m
 ```
 
-Open your address and sign in as the initial administrator with the password `setup.sh` printed. Then, in Foxtrail: [connect GitHub, Jira and your other tools](https://docs.foxtrail.tech/administration/integrations) and [give people access](https://docs.foxtrail.tech/administration/users-and-roles).
+Open your address and sign in as the initial administrator with the password `setup.sh` printed. Next: [After you sign in](../../README.md#after-you-sign-in).
 
 ## Change the size later
 

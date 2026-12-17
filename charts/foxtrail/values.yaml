@@ -52,11 +52,10 @@ model:
 alternateHost: ""
 
 delivery:
-  # FOXTRAIL_DELIVERY_COLLECT_CRON: when DevLake collects (cron, UTC).
-  # Empty: Foxtrail's default, 0 */6 * * *.
+  # FOXTRAIL_DELIVERY_COLLECT_CRON: when Foxtrail collects from your delivery
+  # tools (cron, UTC). Empty: Foxtrail's default, 0 */6 * * *.
   collectCron: ""
-  # FOXTRAIL_DELIVERY_SYNC_MINUTES: how often Foxtrail copies DevLake's data.
-  # Empty: Foxtrail's default, 60.
+  # FOXTRAIL_DELIVERY_SYNC_MINUTES: leave empty (Foxtrail's default, 60).
   syncMinutes: ""
 
 # FOXTRAIL_USAGE_RETENTION_DAYS, FOXTRAIL_PRODUCTS_ENABLED and
@@ -72,14 +71,16 @@ env: {}
 
 # Names of other secret settings, read from the Secret above under the same key.
 secretEnv: []
-#  - FOXTRAIL_DEVLAKE_DATABASE_URL
+#  - HTTPS_PROXY
 
 # small, medium or large: the CPU, memory and /data size come from this
 # (SIZES.md at the top of the repository has the table). Anything you set
-# under resources, devlake.resources or persistence.size wins over the size.
+# under resources, devlake.resources (the delivery collector) or
+# persistence.size wins over the size.
 size: small
 
-# Empty: from size. Set a part to override it, for example
+# Empty: from size. foxtrail is Foxtrail, zoekt its code search. Set a part
+# to override it, for example
 #   resources:
 #     foxtrail:
 #       limits:
@@ -94,8 +95,8 @@ probes:
   startupFailureThreshold: 90
   # Liveness and startup ask this path; readiness asks /healthz. /livez
   # answers while the process serves and checks neither the database nor
-  # zoekt, so an outage of either takes Foxtrail out of the load balancer
-  # without restarting it.
+  # code search, so an outage of either takes Foxtrail out of the load
+  # balancer without restarting it.
   livenessPath: /livez
 
 # Extra annotations on the Foxtrail pod.
@@ -148,8 +149,8 @@ ingress:
     keyVaultCertificateUri: ""
 
 databaseInit:
-  # Runs database/create.sql before Foxtrail starts, so the database, its two
-  # roles and DevLake's schema exist without a separate step. Reads
+  # Runs database/create.sql before Foxtrail starts, so the database and its
+  # two roles exist without a separate step. Reads
   # DATABASE_ADMIN_URL (postgresql://<admin>:<password>@<host>:5432/postgres?sslmode=require),
   # FOXTRAIL_DB_PASSWORD and DEVLAKE_DB_PASSWORD from the Secret above.
   # generic/kubernetes/setup.sh --database-host fills them in.
@@ -159,6 +160,7 @@ databaseInit:
     tag: "16.16"
     pullPolicy: IfNotPresent
 
+# Foxtrail's delivery collector, which collects from your delivery tools.
 devlake:
   image:
     repository: apache/devlake
@@ -166,7 +168,7 @@ devlake:
     pullPolicy: IfNotPresent
   # Secret with DB_URL and ENCRYPTION_SECRET.
   secretName: foxtrail-devlake
-  # FOXTRAIL_DEVLAKE_SCHEMA: the schema DevLake writes in Foxtrail's database.
+  # Internal: leave as is.
   schema: devlake
   # Empty: from size.
   resources: {}

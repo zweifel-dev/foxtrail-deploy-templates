@@ -12,7 +12,7 @@ See [Database setup](database.md).
 
 ## 2. Create the Secrets
 
-The chart reads secret settings from Kubernetes Secrets, each key named as the setting.
+The chart reads secret settings from two Kubernetes Secrets, each key named as the setting: `foxtrail` for Foxtrail and `foxtrail-devlake` for its delivery collector.
 
 ```sh
 kubectl create namespace foxtrail
@@ -25,13 +25,13 @@ kubectl create secret generic foxtrail -n foxtrail \
   --from-literal=FOXTRAIL_INITIAL_ADMIN_PASSWORD='<one-time password>'
 
 kubectl create secret generic foxtrail-devlake -n foxtrail \
-  --from-literal=DB_URL='postgres://foxtrail_devlake:<devlake password>@<database host>:5432/foxtrail?sslmode=require&search_path=devlake' \
+  --from-literal=DB_URL='postgres://foxtrail_devlake:<foxtrail_devlake password>@<database host>:5432/foxtrail?sslmode=require&search_path=devlake' \
   --from-literal=ENCRYPTION_SECRET="$(openssl rand -base64 2000 | tr -dc 'A-Z' | fold -w 128 | head -n 1)"
 ```
 
-Optional keys, such as `FOXTRAIL_GITHUB_WEBHOOK_SECRET`, are in the [Configuration reference](configuration.md). With Microsoft sign-in, use `FOXTRAIL_OIDC_CLIENT_SECRET` instead of `FOXTRAIL_INITIAL_ADMIN_PASSWORD`. To add a key later, recreate the Secret and run `kubectl rollout restart -n foxtrail deploy/foxtrail`.
+Optional keys, such as `FOXTRAIL_GITHUB_WEBHOOK_SECRET`, are in the [Configuration reference](configuration.md#optional). With Microsoft sign-in, use `FOXTRAIL_OIDC_CLIENT_SECRET` instead of `FOXTRAIL_INITIAL_ADMIN_PASSWORD`. To add a key later, recreate the Secret and run `kubectl rollout restart -n foxtrail deploy/foxtrail`.
 
-> **Back up `FOXTRAIL_SESSION_SECRET` and `ENCRYPTION_SECRET`.** Changing either one means entering every stored connection and tool token again.
+> **Back up `FOXTRAIL_SESSION_SECRET` and `ENCRYPTION_SECRET`, and never change them** ([why](configuration.md#generated-for-you)).
 
 To fill them from a secret store, use the [External Secrets Operator](https://external-secrets.io/) or the [Secrets Store CSI driver](https://secrets-store-csi-driver.sigs.k8s.io/) synced into a Secret, with the same keys.
 
@@ -104,6 +104,4 @@ If it doesn't work, read `kubectl logs -n foxtrail deploy/foxtrail -c foxtrail` 
 
 ## Next steps
 
-- In Foxtrail: [connect GitHub, Jira and your other tools](https://docs.foxtrail.tech/administration/integrations), [give people access](https://docs.foxtrail.tech/administration/users-and-roles), and have each engineer [set up their AI tool](https://docs.foxtrail.tech/get-started/connect-claude-code).
-- [Send agent telemetry](agent-telemetry.md), optionally with the chart's Collector (`collector.enabled: true`).
-- Read [Upgrades, health checks and backups](operations.md) before your first upgrade.
+See [After you sign in](../README.md#after-you-sign-in). The chart can run the OpenTelemetry Collector for [agent telemetry](agent-telemetry.md) with `collector.enabled: true`.
