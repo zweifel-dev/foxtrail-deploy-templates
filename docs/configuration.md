@@ -1,62 +1,69 @@
 # Configuration reference
 
-Every setting the templates pass to Foxtrail, DevLake and the Collector. When you [run the containers](containers.md) yourself, set them as environment variables.
+The settings you give Foxtrail. Where they go:
 
-In the Helm chart, plain settings are values and secret settings are keys in the Secret `secrets.name` (default `foxtrail`), each named exactly as the variable. Add other settings through `env` (plain) or `secretEnv` (read from the same Secret).
+- **Helm chart:** plain settings are the values in the Chart column. Secret settings are keys of the Secret `foxtrail`, named exactly as the setting. Anything else goes in `env` (plain) or `secretEnv` (read from the same Secret).
+- **Compose and the one-machine templates:** `.env` (`/opt/foxtrail/compose/.env` on a VM). Compose passes the sign-in, webhook, model, alternate host and delivery schedule settings.
+- **Terraform templates:** `terraform.tfvars` takes the required ones. The ECS module and Azure Container Apps take other plain settings in `environment`.
+- **Your own containers:** environment variables.
 
-| Setting | Required | Chart value | Notes |
-| --- | --- | --- | --- |
-| `FOXTRAIL_PUBLIC_URL` | yes | `publicUrl` | The `https://` address people and MCP clients use. Also the OAuth issuer and the host Foxtrail accepts. No path. |
-| `FOXTRAIL_DATABASE_URL` | yes | Secret | See [Database setup](database.md). |
-| `FOXTRAIL_SESSION_SECRET` | yes | Secret | A long random value. Signs cookies and protects stored connection values. Changing it signs everyone out and means entering every connection again. Back it up. |
-| `FOXTRAIL_LICENSE_KEY` | yes | Secret | Your license key. Or `FOXTRAIL_LICENSE_KEY_FILE`, the path of a file that holds it (the Compose trial uses that). Set exactly one. |
-| `FOXTRAIL_GITHUB_APP_ID` | yes | `github.appId` | |
-| `FOXTRAIL_GITHUB_APP_PRIVATE_KEY` | yes | Secret | The App's private key. Or `FOXTRAIL_GITHUB_APP_PRIVATE_KEY_FILE`. Foxtrail refuses to start without exactly one of the two. |
-| `FOXTRAIL_INITIAL_ADMIN_EMAIL` | first start | `initialAdmin.email` | Foxtrail refuses to start when no administrator exists and this is unset. Harmless to leave set. |
-| `FOXTRAIL_INITIAL_ADMIN_PASSWORD` | first start, password sign-in | Secret (optional key) | One-time password, changed at first sign-in. You may remove it afterwards. |
-| `FOXTRAIL_AUTH_MODE` | no | `auth.mode` | `password` (default) or `microsoft`. Microsoft sign-in is single sign-on, a Foxtrail Enterprise feature. |
-| `FOXTRAIL_OIDC_ISSUER`, `FOXTRAIL_OIDC_CLIENT_ID` | with `microsoft` | `auth.oidc.issuer`, `auth.oidc.clientId` | Your Entra app registration. Its redirect URI is `<FOXTRAIL_PUBLIC_URL>/auth/callback`. |
-| `FOXTRAIL_OIDC_CLIENT_SECRET` | with `microsoft` | Secret | |
-| `FOXTRAIL_GITHUB_WEBHOOK_SECRET` | no | Secret (optional key) | Unset: webhook deliveries are acknowledged and dropped. |
-| `FOXTRAIL_MODEL_API_KEY` | no | Secret (optional key) | For the drafting jobs (Enterprise knowledge layer). An administrator can also enter a key on **Integrations**. |
-| `FOXTRAIL_MODEL_BASE_URL`, `FOXTRAIL_MODEL_ID` | no | `model.baseUrl`, `model.id` | Unset: Foxtrail's defaults (Anthropic's API, `claude-sonnet-5-5`). |
-| `FOXTRAIL_ALTERNATE_HOST` | no | `alternateHost` | A second host name Foxtrail accepts. |
-| `FOXTRAIL_DEVLAKE_URL` | yes, set by the chart | | DevLake's internal address. Chart: `http://<release>-devlake:8080`. Compose: `http://devlake:8080`. |
-| `FOXTRAIL_ZOEKT_URL` | yes, set by the chart | | zoekt's address: `http://127.0.0.1:6070` (Compose: `http://zoekt:6070`). |
-| `FOXTRAIL_DATA_DIR`, `FOXTRAIL_PORT`, `CTAGS_COMMAND` | set by the image | | `/data`, `8000`, `/usr/bin/universal-ctags`. The templates repeat them so you can see them. |
-| `FOXTRAIL_SCHEDULER_ENABLED` | set by the chart | | `true`: the one copy runs the timers. |
-| `FOXTRAIL_DEVLAKE_SCHEMA` | no | `devlake.schema` | `devlake`. |
-| `FOXTRAIL_DELIVERY_COLLECT_CRON`, `FOXTRAIL_DELIVERY_SYNC_MINUTES` | no | `delivery.collectCron`, `delivery.syncMinutes` | When DevLake collects (cron, UTC; default `0 */6 * * *`) and how often Foxtrail copies its data (default 60 minutes). |
-| `FOXTRAIL_USAGE_RETENTION_DAYS`, `FOXTRAIL_PRODUCTS_ENABLED`, `FOXTRAIL_AI_ATTRIBUTION_ENABLED` | no | `usageRetentionDays`, `productsEnabled`, `aiAttributionEnabled` | Unset: Foxtrail's defaults. |
-| `HTTPS_PROXY`, `NO_PROXY` | no | `env` | For a network that requires a proxy. |
-| Any other `FOXTRAIL_*` delivery, metrics, flow, investment, quality, AI or story setting | no | `env` | Each organization can change these on **Settings**; the environment only sets the starting value. Foxtrail's own docs list them: [Environment variables](https://docs.foxtrail.tech/administration/deployment#environment-variables), also at `<your public URL>/docs` in your installation. |
+## Required
 
-Not passed:
-
-- `FOXTRAIL_ENTERPRISE`: no longer read. The license key carries the edition.
-- `FOXTRAIL_DIRECTORY_DATABASE_URL`, `FOXTRAIL_DATABASE_SERVERS`, `FOXTRAIL_CODE_NODES`, `FOXTRAIL_ORG_POOL_MAX`, `FOXTRAIL_GITHUB_APP_CLIENT_ID`, `FOXTRAIL_GITHUB_APP_CLIENT_SECRET`: several organizations only. With one organization every installation of the App is used.
-- `FOXTRAIL_DEV_ADMIN`: localhost development only.
-- `FOXTRAIL_DEVLAKE_WEBHOOK_KEY`: used only by Foxtrail's synthetic data loader. The delivery webhook key is kept in Foxtrail's database.
-- `FOXTRAIL_ZOEKT_GIT_INDEX`, `FOXTRAIL_CHANGELOG_DIR`: set by the image.
-- `FOXTRAIL_DEVLAKE_DATABASE_URL`: only for a DevLake in another database. Add it through `secretEnv`.
-
-## DevLake
-
-| Setting | Where | Notes |
+| Setting | Chart | What to put |
 | --- | --- | --- |
-| `DB_URL` | Secret `foxtrail-devlake` (`devlake.secretName`) | `postgres://foxtrail_devlake:<password>@<host>:5432/foxtrail?sslmode=require&search_path=devlake` |
-| `ENCRYPTION_SECRET` | the same | Encrypts the tool tokens DevLake stores. Set it once, back it up, never change it. Generate one with `openssl rand -base64 2000 \| tr -dc 'A-Z' \| fold -w 128 \| head -n 1`. |
-| `PLUGIN_DIR`, `REMOTE_PLUGIN_DIR`, `MODE`, `LOGGING_DIR`, `TZ` | set by the chart | `bin/plugins`, `python/plugins`, `release`, `/app/logs`, `UTC` |
+| `FOXTRAIL_PUBLIC_URL` | `publicUrl` | The `https://` address people and MCP clients use, such as `https://foxtrail.acme.example.com`. No path. Foxtrail accepts only this host name. |
+| `FOXTRAIL_DATABASE_URL` | Secret | The `foxtrail` role's connection URL ([Database setup](database.md)). |
+| `FOXTRAIL_SESSION_SECRET` | Secret | A long random value, such as `openssl rand -base64 48`. |
+| `FOXTRAIL_LICENSE_KEY` | Secret | Your license key ([Getting a license key](license-key.md)). Or `FOXTRAIL_LICENSE_KEY_FILE`, the path of a file that holds it. |
+| `FOXTRAIL_GITHUB_APP_ID` | `github.appId` | Your [GitHub App](prerequisites.md#github-app)'s id. |
+| `FOXTRAIL_GITHUB_APP_PRIVATE_KEY` | Secret | The App's private key, the whole `.pem` file. Or `FOXTRAIL_GITHUB_APP_PRIVATE_KEY_FILE`. |
+| `FOXTRAIL_INITIAL_ADMIN_EMAIL` | `initialAdmin.email` | The first administrator. Needed at the first start; harmless to leave set. |
+| `FOXTRAIL_INITIAL_ADMIN_PASSWORD` | Secret | Their one-time password, changed at first sign-in. Not needed with Microsoft sign-in. You may remove it afterwards. |
 
-The image is `apache/devlake:v1.0.3-beta18` (`devlake.image`). You never open DevLake's own screens: Foxtrail sets DevLake up through its API when an administrator adds delivery tools on **Integrations**.
+## Optional
+
+| Setting | Chart | What it does |
+| --- | --- | --- |
+| `FOXTRAIL_AUTH_MODE=microsoft`, `FOXTRAIL_OIDC_ISSUER`, `FOXTRAIL_OIDC_CLIENT_ID`, `FOXTRAIL_OIDC_CLIENT_SECRET` (secret) | `auth.mode`, `auth.oidc.issuer`, `auth.oidc.clientId`, Secret | Sign-in with Microsoft Entra ID instead of passwords (Enterprise). The app registration's redirect URI is `<FOXTRAIL_PUBLIC_URL>/auth/callback`. |
+| `FOXTRAIL_GITHUB_WEBHOOK_SECRET` | Secret | The GitHub App's webhook secret. Without it, Foxtrail drops webhook deliveries and repositories refresh on the schedule. |
+| `FOXTRAIL_MODEL_API_KEY` | Secret | A model key for the drafting jobs (Enterprise). An administrator can also enter one on **Integrations**. |
+| `FOXTRAIL_MODEL_BASE_URL` | `model.baseUrl` | Foxtrail calls models through the Anthropic Messages API. Leave empty for Anthropic's, or give any gateway that serves that API, such as a LiteLLM proxy (in front of OpenAI, Azure OpenAI, Amazon Bedrock, Google Vertex AI and others), OpenRouter or a local Ollama; not OpenAI's or Bedrock's own endpoints. See [Integrations](https://docs.foxtrail.tech/administration/integrations). |
+| `FOXTRAIL_MODEL_ID` | `model.id` | The model to use, one the endpoint knows. Empty: `claude-sonnet-5-5`. |
+| `FOXTRAIL_ALTERNATE_HOST` | `alternateHost` | A second host name Foxtrail accepts. |
+| `HTTPS_PROXY`, `NO_PROXY` | `env` | For a network that requires a proxy. |
+| `FOXTRAIL_DELIVERY_COLLECT_CRON` | `delivery.collectCron` | When Foxtrail collects from your delivery tools (Jira, Jenkins, PagerDuty and others): cron, UTC. Empty: every 6 hours. |
+| `FOXTRAIL_USAGE_RETENTION_DAYS`, `FOXTRAIL_PRODUCTS_ENABLED`, `FOXTRAIL_AI_ATTRIBUTION_ENABLED` | `usageRetentionDays`, `productsEnabled`, `aiAttributionEnabled` | Usage retention in days, and whether the products and AI attribution features start on. Empty: Foxtrail's defaults. |
+| Agent telemetry Collector | `collector.enabled`, `collector.config` | Sends your agents' telemetry to Foxtrail, and to Datadog or New Relic: [Collector](#collector). |
+
+Each organization changes its other settings on **Settings** in Foxtrail. To give one a starting value, see [Environment variables](https://docs.foxtrail.tech/administration/deployment#environment-variables) and pass it through `env`.
+
+The templates set Foxtrail's internal wiring themselves (the addresses of its code search and delivery collector, ports, paths, the scheduler): leave those as the templates set them.
+
+## Generated for you
+
+The templates generate the session secret, the database passwords, the one-time administrator password and the delivery collector's encryption secret, which protects the tool tokens it stores. You need to keep two of them:
+
+| Template | Session secret | Delivery collector's encryption secret |
+| --- | --- | --- |
+| generic/kubernetes, aws/eks, gcp/gke, azure/aks (`setup.sh`) | Secret `foxtrail`, key `FOXTRAIL_SESSION_SECRET` | Secret `foxtrail-devlake`, key `ENCRYPTION_SECRET` |
+| generic/docker-vm and the VM templates | `/opt/foxtrail/compose/.env`, `FOXTRAIL_SESSION_SECRET` (gcp/compute-engine-vm: also the secret `foxtrail-settings`) | the same file, `DEVLAKE_ENCRYPTION_SECRET` |
+| aws/ecs-fargate, aws/ecs-ec2 | Secrets Manager `<name>/generated`, key `FOXTRAIL_SESSION_SECRET`, and the Terraform state | the same secret, key `ENCRYPTION_SECRET` |
+| azure/container-apps | Key Vault `foxtrail-session-secret`, and the Terraform state | Key Vault `devlake-encryption-secret` |
+| Compose trial | `compose/.env`, which you fill in | the same file |
+
+Back both up and never change them. With new values, Foxtrail can't read the connections and tool tokens it stored, and each one must be entered again on **Integrations**.
+
+To make the encryption secret by hand (128 capital letters): `openssl rand -base64 2000 | tr -dc 'A-Z' | fold -w 128 | head -n 1`.
 
 ## Collector
 
-| Setting | Where | Notes |
-| --- | --- | --- |
-| `collector.enabled`, `collector.config` | chart values | Off by default. `config` is `foxtrail`, `datadog` or `newrelic`. |
-| `FOXTRAIL_OTEL_TOKEN` | Secret `foxtrail-collector` (`collector.secretName`) | An ingestion token from Foxtrail. |
-| `DD_API_KEY` | the same | With `datadog`. |
-| `NEW_RELIC_LICENSE_KEY` | the same | With `newrelic`. |
-| `DD_SITE`, `NEW_RELIC_OTLP_ENDPOINT` | `collector.env` | Default `datadoghq.com` and `https://otlp.nr-data.net` (EU accounts: `https://otlp.eu01.nr-data.net`). |
-| `FOXTRAIL_PUBLIC_URL` | set by the chart | The Collector sends to Foxtrail's public address. |
+The optional OpenTelemetry Collector ([Agent telemetry](agent-telemetry.md)) reads its secrets from the Secret `foxtrail-collector` (`collector.secretName`):
+
+| Setting | Notes |
+| --- | --- |
+| `FOXTRAIL_OTEL_TOKEN` | An ingestion token from **Integrations > Agent telemetry**. |
+| `DD_API_KEY` | With `collector.config: datadog`. |
+| `NEW_RELIC_LICENSE_KEY` | With `collector.config: newrelic`. |
+| `DD_SITE`, `NEW_RELIC_OTLP_ENDPOINT` | Plain, in `collector.env`. Default `datadoghq.com` and `https://otlp.nr-data.net` (EU accounts: `https://otlp.eu01.nr-data.net`). |
+
+Outside the chart, also set `FOXTRAIL_PUBLIC_URL`: the Collector sends to Foxtrail's public address.

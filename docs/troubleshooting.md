@@ -21,17 +21,17 @@ docker compose logs app                                # Compose trial
 
 **`/healthz` answers 503 with `"check": "database"`.** Check the database's firewall rules, the password in the URL, and that the database accepts TLS.
 
-**`/healthz` answers 503 with `"check": "zoekt"`.** zoekt isn't running or is still loading the index, which takes a while when it's large. See its log (`-c zoekt`).
+**`/healthz` answers 503 with `"check": "zoekt"`.** Code search isn't running or is still loading the index, which takes a while when it's large. See its log: `kubectl logs -n foxtrail deploy/foxtrail -c zoekt` or `docker compose logs zoekt`.
 
 **"Bad Host header" (400).** The host name isn't the one in `FOXTRAIL_PUBLIC_URL`. Use the public address, set `FOXTRAIL_ALTERNATE_HOST` for a second name, and check that nothing in front rewrites `Host`.
 
-## DevLake
+## Delivery tools
 
-**DevLake can't reach the database.** Check `DB_URL`: `sslmode=require`, `search_path=devlake`, the role `foxtrail_devlake` with its own password (URL-encoded if not hex), and firewall rules.
+**A delivery tool's Test button fails to connect.** Check that the delivery collector is running and healthy (`kubectl get pods -n foxtrail` or `docker compose ps`), and with `networkPolicy.enabled` that the policy admits the Foxtrail pod.
 
-**A delivery tool's Test button can't reach DevLake.** Check that DevLake is healthy at `FOXTRAIL_DEVLAKE_URL`, and with `networkPolicy.enabled` that the policy admits the Foxtrail pod.
+**The delivery collector can't reach the database.** Check its `DB_URL` ([Database setup](database.md#connection-urls)): `sslmode=require`, the role's own password (URL-encoded if not hex), and firewall rules.
 
-**Tool tokens can't be read after `ENCRYPTION_SECRET` changed.** Put the old value back, or enter each token again on **Integrations**.
+**Tool tokens can't be read after the encryption secret changed.** Put the old value back ([where it is](configuration.md#generated-for-you)), or enter each token again on **Integrations**.
 
 ## Sign-in and GitHub
 

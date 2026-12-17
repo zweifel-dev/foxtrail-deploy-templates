@@ -14,17 +14,17 @@ You set six values. Terraform generates every password and secret; you bring the
 ## What it creates
 
 - A VPC across two Availability Zones with public and private subnets and one NAT gateway (`create_network = false` uses your VPC instead).
-- An ECS cluster with two services on Fargate: Foxtrail with its code search beside it, and DevLake, which only Foxtrail can reach. Each runs one task.
+- An ECS cluster with two services on Fargate, each running one task: `foxtrail` (Foxtrail and its code search) and `foxtrail-devlake` (Foxtrail's delivery collector, which only Foxtrail can reach).
 - An internet-facing Application Load Balancer with HTTPS (TLS 1.2 and 1.3) and a redirect from HTTP. `alb_internal = true` keeps it inside your network; `allowed_cidrs` limits who reaches it.
 - An ACM certificate for your host, validated through DNS (or yours, with `certificate_arn`).
 - EFS for `/data`, encrypted, reachable only from the Foxtrail task.
-- RDS for PostgreSQL 16: private, encrypted, TLS required, seven days of automated backups, deletion protection on, reachable only from the two tasks. At each start, a `database-init` container creates the database, its two roles and DevLake's schema ([database/create.sql](../../database/create.sql)).
+- RDS for PostgreSQL 16: private, encrypted, TLS required, seven days of automated backups, deletion protection on, reachable only from the two tasks. At each start, a `database-init` container makes sure the database and its two roles exist ([database/create.sql](../../database/create.sql)).
 - Two Secrets Manager secrets: `foxtrail/generated` with the values Terraform generates, and `foxtrail/provided`, empty, for your license key and GitHub App key.
 - CloudWatch log groups, kept 30 days.
 
 ### Per size
 
-| Size | Foxtrail and search (Fargate) | DevLake (Fargate) | PostgreSQL (RDS, gp3) | `/data` | About per month |
+| Size | Foxtrail and code search (Fargate) | Delivery collector (Fargate) | PostgreSQL (RDS, gp3) | `/data` | About per month |
 | --- | --- | --- | --- | --- | --- |
 | `small` | 2 vCPU, 8 GiB | 0.5 vCPU, 2 GiB | db.t4g.medium, 50 GiB, one zone | EFS, grows as needed | $256 |
 | `medium` | 4 vCPU, 16 GiB | 1 vCPU, 4 GiB | db.m7g.large, 100 GiB, standby in a second zone | EFS | $624 |
@@ -117,7 +117,7 @@ aws ecs update-service --region us-east-1 --cluster foxtrail \
   --service foxtrail-devlake --force-new-deployment --query service.serviceName --output text
 ```
 
-Why the last three: until the secret has a value, the Foxtrail task cannot start (ECS reports `ResourceInitializationError`), and DevLake fails too because its database role does not exist yet. After three failed starts, the deployment circuit breaker marks each deployment failed and ECS stops trying. The commands start Foxtrail again (its `database-init` creates the database and roles), wait until it runs, then start DevLake. The first start migrates the database, which can take up to 15 minutes; if `aws ecs wait` gives up before that, run the last command again once Foxtrail runs.
+Why the last three: until the secret has a value, the Foxtrail task cannot start (ECS reports `ResourceInitializationError`), and the delivery collector fails too because its database role does not exist yet. After three failed starts, ECS stops trying. The commands start Foxtrail again (its `database-init` creates the database and roles), wait until it runs, then start the delivery collector. The first start migrates the database, which can take up to 15 minutes; if `aws ecs wait` gives up before that, run the last command again once Foxtrail runs.
 
 ## 4. Point your host at the load balancer
 
@@ -135,7 +135,7 @@ Open your address and sign in with the `initial_admin_email` and this password:
 terraform output -raw initial_admin_password
 ```
 
-Then, in Foxtrail: [connect GitHub, Jira and your other tools](https://docs.foxtrail.tech/administration/integrations) and [give people access](https://docs.foxtrail.tech/administration/users-and-roles).
+Next: [After you sign in](../../README.md#after-you-sign-in).
 
 ## Change size later
 
@@ -152,15 +152,15 @@ The deployment circuit breaker stops a failing upgrade without rolling back, bec
 
 | To | Run |
 | --- | --- |
-| Read Foxtrail's log | `aws logs tail /ecs/foxtrail/foxtrail --follow` (zoekt and `database-init` are streams in the same group) |
-| Read DevLake's log | `aws logs tail /ecs/foxtrail/devlake --follow` |
+| Read Foxtrail's log | `aws logs tail /ecs/foxtrail/foxtrail --follow` (code search and `database-init` are streams in the same group) |
+| Read the delivery collector's log | `aws logs tail /ecs/foxtrail/devlake --follow` |
 | Restart Foxtrail | `aws ecs update-service --cluster foxtrail --service foxtrail --force-new-deployment` |
 | See why a task stopped | `aws ecs describe-tasks --cluster foxtrail --tasks $(aws ecs list-tasks --cluster foxtrail --desired-status STOPPED --query 'taskArns[0]' --output text) --query 'tasks[0].stoppedReason'` |
 
 ## Backups
 
 - **The database**: RDS keeps seven days of automated backups and can restore to any point in them.
-- **`foxtrail/generated`** holds the session secret and DevLake's `ENCRYPTION_SECRET`. Without them, Foxtrail and DevLake can't read the connections they stored. They are also in the Terraform state, so a protected, versioned state is their backup.
+- **`foxtrail/generated`** holds the generated secrets ([which to keep](../../docs/configuration.md#generated-for-you)). They are also in the Terraform state, so a protected, versioned state is their backup.
 - **`/data`** (git mirrors and the search index) is rebuilt from your repositories if lost. No backup is set up for it.
 
 ## Delete
@@ -174,7 +174,6 @@ RDS keeps a final snapshot, `foxtrail-final`, which you delete yourself when you
 
 ## Notes
 
-- **One copy**: each service runs one task, and Foxtrail's old task stops before the new one starts, so each change has a short outage.
 - **One NAT gateway**: if its Availability Zone fails, the tasks lose outbound access (GitHub, the license check-in) until it is back. Add a second NAT gateway in your own network if that matters to you.
 - **`/data` on EFS** is slower for `git` and indexing than a local disk. If the first full sync of a large estate is too slow, tell us at support@foxtrail.tech.
 - **Webhooks**: GitHub reaches Foxtrail only through an internet-facing load balancer that `allowed_cidrs` lets it through. Otherwise repositories refresh on the schedule.

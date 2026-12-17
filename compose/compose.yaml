@@ -34,8 +34,8 @@ services:
       retries: 30
     restart: unless-stopped
 
-  # The search sidecar: zoekt-webserver from Foxtrail's own image, on the
-  # Compose network only (not published), reading the index Foxtrail writes.
+  # Foxtrail's code search, from Foxtrail's own image, on the Compose network
+  # only (not published), reading the index Foxtrail writes.
   zoekt:
     image: ${FOXTRAIL_IMAGE:-ghcr.io/zweifel-dev/foxtrail}:${FOXTRAIL_VERSION:-0.2.0}
     command: ["zoekt-webserver", "-index", "/data/index", "-listen", ":6070", "-rpc", "-html=false"]
@@ -103,7 +103,7 @@ services:
         condition: service_started
     restart: unless-stopped
 
-  # Apache DevLake. Not published: only Foxtrail reaches it, as http://devlake:8080.
+  # Foxtrail's delivery collector. Not published: only Foxtrail reaches it.
   devlake:
     image: apache/devlake:v1.0.3-beta18
     environment:

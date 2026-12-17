@@ -61,7 +61,7 @@ Watch the install, without SSH:
 eval "$(terraform output -raw progress)"
 ```
 
-The first start migrates the database, which can take up to 15 minutes. Then open your address and sign in as the initial administrator. Their one-time password: `eval "$(terraform output -raw initial_admin_password)"`. Then, in Foxtrail: [connect GitHub, Jira and your other tools](https://docs.foxtrail.tech/administration/integrations) and [give people access](https://docs.foxtrail.tech/administration/users-and-roles).
+The first start migrates the database, which can take up to 15 minutes. Then open your address and sign in as the initial administrator. Their one-time password: `eval "$(terraform output -raw initial_admin_password)"`. Next: [After you sign in](../../README.md#after-you-sign-in).
 
 ## Get on the VM
 
@@ -97,7 +97,7 @@ From `small` to `medium`, `database` changes from `on_vm` to `managed` unless yo
 
 ## Backups
 
-The daily backup covers the whole VM: the OS disk with `/opt/foxtrail/compose/.env` (the session secret and DevLake's encryption secret) and the data disk with every Docker volume. With PostgreSQL on the VM, `install.sh` also dumps it nightly to `/var/backups/foxtrail`. A managed database has its own 7 days of point-in-time restore.
+The daily backup covers the whole VM: the OS disk with `/opt/foxtrail/compose/.env` ([the generated secrets](../../docs/configuration.md#generated-for-you)) and the data disk with every Docker volume. With PostgreSQL on the VM, `install.sh` also dumps it nightly to `/var/backups/foxtrail`. A managed database has its own 7 days of point-in-time restore.
 
 ## Delete
 
