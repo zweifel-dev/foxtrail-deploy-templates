@@ -11,6 +11,8 @@ Tagged `v1.1.0`. Runs Foxtrail 1.1.0, and takes the same number as the Foxtrail 
 
 Upgrading from 0.2.0: take a database snapshot first, because Foxtrail 1.1.0 changes the database when it starts and the changes can't be undone. Then change the version or the `ref` in your template. No template setting changes. [Foxtrail's changelog](https://foxtrail.tech/changelog) says what changes in the app.
 
+Tested with: Foxtrail image 1.1.0, Apache DevLake v1.0.3-beta18, OpenTelemetry Collector (contrib) 0.166.0, PostgreSQL 16.16, Caddy 2.11.9.
+
 ## 0.2.0
 
 Tagged `v0.2.0`. The template catalog: generic, AWS, Google Cloud and Azure templates in three sizes.
