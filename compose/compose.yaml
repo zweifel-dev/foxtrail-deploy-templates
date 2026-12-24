@@ -37,7 +37,7 @@ services:
   # Foxtrail's code search, from Foxtrail's own image, on the Compose network
   # only (not published), reading the index Foxtrail writes.
   zoekt:
-    image: ${FOXTRAIL_IMAGE:-ghcr.io/zweifel-dev/foxtrail}:${FOXTRAIL_VERSION:-1.1.0}
+    image: ${FOXTRAIL_IMAGE:-ghcr.io/zweifel-dev/foxtrail}:${FOXTRAIL_VERSION:-1.1.1}
     command: ["zoekt-webserver", "-index", "/data/index", "-listen", ":6070", "-rpc", "-html=false"]
     volumes:
       - foxtrail-data:/data
@@ -50,7 +50,7 @@ services:
     restart: unless-stopped
 
   app:
-    image: ${FOXTRAIL_IMAGE:-ghcr.io/zweifel-dev/foxtrail}:${FOXTRAIL_VERSION:-1.1.0}
+    image: ${FOXTRAIL_IMAGE:-ghcr.io/zweifel-dev/foxtrail}:${FOXTRAIL_VERSION:-1.1.1}
     # No command: the image migrates the database, then serves on 8000.
     environment:
       FOXTRAIL_PUBLIC_URL: ${FOXTRAIL_PUBLIC_URL:-http://localhost:8000}

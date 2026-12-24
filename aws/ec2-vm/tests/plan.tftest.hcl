@@ -134,7 +134,7 @@ run "small" {
   }
   assert {
     condition = alltrue([
-      strcontains(aws_instance.vm.user_data, "TEMPLATES_REF='v1.1.0'"),
+      strcontains(aws_instance.vm.user_data, "TEMPLATES_REF='v1.1.1'"),
       strcontains(aws_instance.vm.user_data, "FOXTRAIL_HOST='foxtrail.acme.example.com'"),
       strcontains(aws_instance.vm.user_data, "DATA_VOLUME_ID='vol-0a1b2c3d4e5f60718'"),
       strcontains(aws_instance.vm.user_data, "DATABASE_HOST=''"),

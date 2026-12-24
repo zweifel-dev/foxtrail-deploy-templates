@@ -2,6 +2,14 @@
 
 One entry per release of this repository. The chart's `version` is the release number; the git tag is `v<version>`.
 
+## 1.1.1
+
+Tagged `v1.1.1`. Runs Foxtrail 1.1.1.
+
+- Every template, the chart and the Compose trial now start Foxtrail 1.1.1 unless you set another version. Nothing else in the templates changed.
+
+Upgrading from 1.1.0: change the version or the `ref` in your template. Foxtrail 1.1.1 makes no database changes, and no template setting changes. [Foxtrail's changelog](https://foxtrail.tech/changelog) says what changes in the app.
+
 ## 1.1.0
 
 Tagged `v1.1.0`. Runs Foxtrail 1.1.0, and takes the same number as the Foxtrail image. There was no 1.0.0 release.
