@@ -84,7 +84,7 @@ run "small" {
   }
 
   assert {
-    condition     = strcontains(local.custom_data, "FOXTRAIL_VAULT_URI=https://foxtrail-kv-a1b2c3.vault.azure.net/") && strcontains(local.custom_data, "FOXTRAIL_TEMPLATES_REF=v1.1.0") && strcontains(local.custom_data, "FOXTRAIL_HOST=foxtrail.acme.example.com") && strcontains(local.custom_data, "FOXTRAIL_DATABASE_HOST=\n")
+    condition     = strcontains(local.custom_data, "FOXTRAIL_VAULT_URI=https://foxtrail-kv-a1b2c3.vault.azure.net/") && strcontains(local.custom_data, "FOXTRAIL_TEMPLATES_REF=v1.1.1") && strcontains(local.custom_data, "FOXTRAIL_HOST=foxtrail.acme.example.com") && strcontains(local.custom_data, "FOXTRAIL_DATABASE_HOST=\n")
     error_message = "cloud-init passes the templates tag and host, and no database host for on_vm."
   }
 

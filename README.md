@@ -54,11 +54,12 @@ For using Foxtrail once it runs, see [docs.foxtrail.tech](https://docs.foxtrail.
 
 | This repository | Foxtrail image | PostgreSQL |
 | --- | --- | --- |
+| 1.1.1 | 1.1.1 | 16 |
 | 1.1.0 | 1.1.0 | 16 |
 | 0.2.0 | 0.2.0 | 16 |
 
 - The chart's `version` is this repository's release; the git tag is `v<version>`. The chart's `appVersion` is the Foxtrail image tag it was tested with.
-- The Foxtrail image is `ghcr.io/zweifel-dev/foxtrail`. Pin a version tag, such as `1.1.0`, in production. The `main` tag follows the newest build and is not for production.
+- The Foxtrail image is `ghcr.io/zweifel-dev/foxtrail`. Pin a version tag, such as `1.1.1`, in production. The `main` tag follows the newest build and is not for production.
 - To pull through your own registry, mirror the images in [Run the containers](docs/containers.md#what-to-run) and set `imagePullSecrets` in the chart, or run `docker login` before the trial.
 - [CHANGELOG.md](CHANGELOG.md) lists each release's tested versions and upgrade steps.
 

@@ -105,7 +105,7 @@ variable "image_repository" {
 variable "image_tag" {
   description = "Foxtrail image tag. The default is the version this module was tested with; null means the default."
   type        = string
-  default     = "1.1.0"
+  default     = "1.1.1"
   nullable    = false
 
   validation {

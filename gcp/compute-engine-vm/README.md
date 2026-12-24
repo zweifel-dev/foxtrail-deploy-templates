@@ -46,7 +46,7 @@ terraform init
 terraform apply
 ```
 
-The VM starts, formats and mounts its data disk, clones this repository at `templates_ref` (default `v1.1.0`) into `/opt/foxtrail`, and waits for your two secrets.
+The VM starts, formats and mounts its data disk, clones this repository at `templates_ref` (default `v1.1.1`) into `/opt/foxtrail`, and waits for your two secrets.
 
 ## 3. Put your two secrets in Secret Manager
 
