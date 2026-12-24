@@ -86,7 +86,7 @@ run "small" {
       strcontains(local.startup_script, "/var/lib/docker ext4") &&
       strcontains(local.startup_script, "systemctl enable foxtrail-bootstrap.service") &&
       strcontains(local.startup_script, "HOST='foxtrail.acme.example.com'") &&
-      strcontains(local.startup_script, "TEMPLATES_REF='v0.2.0'") &&
+      strcontains(local.startup_script, "TEMPLATES_REF='v1.1.0'") &&
       strcontains(local.startup_script, "DATABASE_HOST=''") &&
       strcontains(local.startup_script, "generic/docker-vm/install.sh")
     )

@@ -186,7 +186,7 @@ variable "name" {
 variable "templates_ref" {
   description = "The release tag of foxtrail-deploy-templates the VM checks out into /opt/foxtrail on its first start."
   type        = string
-  default     = "v0.2.0"
+  default     = "v1.1.0"
 }
 
 variable "snapshot_retention_days" {

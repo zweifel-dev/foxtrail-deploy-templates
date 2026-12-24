@@ -17,7 +17,7 @@ On the machine, check out a release tag:
 
 ```sh
 # The newest release tag (0.2.0 is the first with this template).
-sudo git clone --branch v0.2.0 https://github.com/zweifel-dev/foxtrail-deploy-templates /opt/foxtrail
+sudo git clone --branch v1.1.0 https://github.com/zweifel-dev/foxtrail-deploy-templates /opt/foxtrail
 ```
 
 ## 2. Put the two secret files in place

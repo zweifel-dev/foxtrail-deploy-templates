@@ -77,7 +77,7 @@ variable "initial_admin_email" {
 variable "templates_ref" {
   description = "The tag of this repository the VM checks out and installs from."
   type        = string
-  default     = "v0.2.0"
+  default     = "v1.1.0"
 }
 
 variable "allowed_cidrs" {

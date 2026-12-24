@@ -83,7 +83,7 @@ variable "initial_admin_email" {
 variable "image_tag" {
   description = "Foxtrail image tag (ghcr.io/zweifel-dev/foxtrail)."
   type        = string
-  default     = "0.2.0"
+  default     = "1.1.0"
 
   validation {
     condition     = var.image_tag != "" && var.image_tag != "latest"

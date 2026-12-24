@@ -46,7 +46,7 @@ Not included: data through the NAT gateway ($0.045 per GB) and out to the intern
 ## 1. Fill in the values
 
 ```sh
-git clone --branch v0.2.0 https://github.com/zweifel-dev/foxtrail-deploy-templates
+git clone --branch v1.1.0 https://github.com/zweifel-dev/foxtrail-deploy-templates
 cd foxtrail-deploy-templates/aws/ecs-fargate
 cp terraform.tfvars.example terraform.tfvars
 ```

@@ -31,7 +31,7 @@ Uses Terraform 1.9 or later and the AWS provider 6. Every input is described in 
 | `devlake_secret_arn` | | The secret with the delivery collector's `DB_URL` and `ENCRYPTION_SECRET` (it may be the same secret) |
 | `database_init`, `database_init_image` | `false`, `postgres:16.16` | Run [database/create.sql](../../database/create.sql) in a `database-init` container before Foxtrail starts, with `DATABASE_ADMIN_URL`, `FOXTRAIL_DB_PASSWORD` and `DEVLAKE_DB_PASSWORD` from `secret_arn` |
 | `database_security_group_id` | null | Your database's security group: the module admits 5432 from both tasks. It must be known at plan time (an existing group); for a group created in the same apply, add the rules yourself from the `security_group_ids` output, as the templates do |
-| `image_repository`, `image_tag`, `repository_credentials_arn` | `ghcr.io/zweifel-dev/foxtrail`, `0.2.0`, null | The image |
+| `image_repository`, `image_tag`, `repository_credentials_arn` | `ghcr.io/zweifel-dev/foxtrail`, `1.1.0`, null | The image |
 | `auth_mode`, `oidc_issuer`, `oidc_client_id` | `password` | Sign-in |
 | `model_base_url`, `model_id`, `alternate_host`, `delivery_collect_cron`, `usage_retention_days`, `products_enabled`, `ai_attribution_enabled`, `environment` | Foxtrail's defaults | [Optional settings](../../docs/configuration.md#optional); `environment` takes any other plain setting |
 | `collector_enabled`, `collector_config`, `collector_secret_arn`, `collector_environment`, `collector_ingress_cidrs`, `collector_ingress_security_group_ids` | off | The OpenTelemetry Collector |
