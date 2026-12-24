@@ -85,7 +85,7 @@ variable "tls" {
 variable "templates_ref" {
   description = "The release tag of foxtrail-deploy-templates the VM checks out into /opt/foxtrail at first start."
   type        = string
-  default     = "v0.2.0"
+  default     = "v1.1.0"
 }
 
 # Database

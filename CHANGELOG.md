@@ -2,9 +2,14 @@
 
 One entry per release of this repository. The chart's `version` is the release number; the git tag is `v<version>`.
 
-## Unreleased
+## 1.1.0
 
+Tagged `v1.1.0`. Runs Foxtrail 1.1.0, and takes the same number as the Foxtrail image. There was no 1.0.0 release.
+
+- Every template, the chart and the Compose trial now start Foxtrail 1.1.0 unless you set another version.
 - The [Configuration reference](docs/configuration.md) lists only the settings you fill in and the optional ones, and says where each template keeps the secrets it generates. The docs call the parts Foxtrail, its code search and its delivery collector, and say each thing once. No value, variable or resource name changed.
+
+Upgrading from 0.2.0: take a database snapshot first, because Foxtrail 1.1.0 changes the database when it starts and the changes can't be undone. Then change the version or the `ref` in your template. No template setting changes. [Foxtrail's changelog](https://foxtrail.tech/changelog) says what changes in the app.
 
 ## 0.2.0
 
