@@ -10,6 +10,8 @@ Tagged `v1.1.1`. Runs Foxtrail 1.1.1.
 
 Upgrading from 1.1.0: change the version or the `ref` in your template. Foxtrail 1.1.1 makes no database changes, and no template setting changes. [Foxtrail's changelog](https://foxtrail.tech/changelog) says what changes in the app.
 
+Tested with: Foxtrail image 1.1.1, Apache DevLake v1.0.3-beta18, OpenTelemetry Collector (contrib) 0.166.0, PostgreSQL 16.16, Caddy 2.11.9.
+
 ## 1.1.0
 
 Tagged `v1.1.0`. Runs Foxtrail 1.1.0, and takes the same number as the Foxtrail image. There was no 1.0.0 release.
